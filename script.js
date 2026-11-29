@@ -91,7 +91,6 @@ const initMissionHorizontalScroll = () => {
   const stage = section?.querySelector('.mission-scroll-stage');
   const viewport = section?.querySelector('.mission-services-window');
   const track = section?.querySelector('.mission-services-track');
-  const images = Array.from(section?.querySelectorAll('.mission-feature-image') || []);
   const cards = Array.from(track?.querySelectorAll('.mission-service-card') || []);
   if (!section || !stage || !viewport || !track) return;
 
@@ -99,7 +98,7 @@ const initMissionHorizontalScroll = () => {
   let frame = null;
   const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
   const setActiveImage = (index) => {
-    images.forEach((image, imageIndex) => image.classList.toggle('is-active', imageIndex === index));
+    section.querySelectorAll('.mission-feature-image').forEach((media, mediaIndex) => media.classList.toggle('is-active', mediaIndex === index));
   };
 
   const updatePosition = () => {
@@ -368,19 +367,22 @@ let homepagePricingSettings = null;
 const homepageCustomMediaSelector = '.menu-grid-section [data-home-media-key], .swatch-showcase [data-home-media-key]';
 const isHomepageLockedMedia = (media) => {
   if (isHomepage && media.matches(homepageCustomMediaSelector)) return false;
+  if (isHomepage) return Boolean(media.closest('#projects, #services, #journal, .home-project-showcase, .footer-services, .project-detail-page, .projects-page, .service-detail-page, .services-page, .journal-page, .journal-article-page, [data-project-post], [data-service-post], [data-journal-post]'));
   return Boolean(media.closest('.hero-side-panel, .mission-scroll, .footer-services, [class*="projects"], [class*="services"], [class*="journal"], a[href*="projects"], a[href*="services"], a[href*="journal"]'));
 };
 const homepageMediaKey = (media) => {
   if (!media) return '';
+  if (media.matches('header .brand-mark img')) return (media.dataset.homeMediaKey ||= 'home-header-logo');
   if (media.dataset.homeMediaKey) return media.dataset.homeMediaKey;
   if (!media.dataset.homeMediaKey) {
-    const editableMedia = [...document.querySelectorAll('main img, main video')].filter((item) => !String(item.dataset.homeMediaKey || '').startsWith('home-service-') && !isHomepageLockedMedia(item));
+    const editableMedia = [...document.querySelectorAll('main img, main video')].filter((item) => !String(item.dataset.homeMediaKey || '').startsWith('home-service-') && !String(item.dataset.homeMediaKey || '').startsWith('home-hero-') && !String(item.dataset.homeMediaKey || '').startsWith('home-mission-') && !isHomepageLockedMedia(item));
     media.dataset.homeMediaKey = `home-media-${Math.max(0, editableMedia.indexOf(media)) + 1}`;
   }
   return media.dataset.homeMediaKey;
 };
 const homepageMediaElements = () => [...new Set([
   ...document.querySelectorAll('main img, main video'),
+  ...document.querySelectorAll('header .brand-mark img'),
   ...document.querySelectorAll(homepageCustomMediaSelector)
 ])].filter((media) => !isHomepageLockedMedia(media));
 const setCmsMediaSource = (media, source) => {
@@ -412,18 +414,83 @@ const applyHomepageMedia = (key, source) => {
       media.className = current.className;
       media.alt = current.alt || '';
       media.dataset.homeMediaKey = key;
+      if (current.dataset.missionImage) media.dataset.missionImage = current.dataset.missionImage;
       current.replaceWith(media);
     }
     media.src = source;
     if (isVideo) { media.autoplay = true; media.muted = true; media.loop = true; media.playsInline = true; }
   });
 };
+const homepageContentSelector = 'header .header-studio-note, header .site-nav a, main h1, main h2, main h3, main h4, main h5, main h6, main p, main a, main button, main span, main li, main label, main summary, footer h1, footer h2, footer h3, footer h4, footer h5, footer h6, footer p, footer a, footer button, footer span, footer li, footer label, footer summary';
+const homepageContentTargets = () => [...document.querySelectorAll(homepageContentSelector)].filter((element) => !element.closest('#projects, #services, #journal, .home-project-showcase, .project-detail-page, .projects-page, .service-detail-page, .services-page, .journal-page, .journal-article-page, .footer-services, .footer-socials, script, style') && !element.parentElement?.closest(homepageContentSelector));
+const safeHomepageHref = (value) => {
+  const href = String(value || '').trim();
+  try {
+    const protocol = new URL(href, window.location.origin).protocol;
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(protocol) ? href : '#contact';
+  } catch { return '#contact'; }
+};
+const assignHomepageContentKeys = () => {
+  const occurrences = new Map();
+  homepageContentTargets().forEach((element) => {
+    if (element.dataset.homeContentKey) return;
+    const root = element.closest('header, main > section, footer') || element.parentElement;
+    const slug = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+    const sectionKey = slug(root?.id || root?.classList?.[0] || root?.tagName);
+    const elementKey = slug(`${element.tagName}-${[...element.classList].filter((name) => !name.startsWith('cms-')).join('-')}`);
+    const countKey = `${sectionKey}-${elementKey}`;
+    const occurrence = (occurrences.get(countKey) || 0) + 1;
+    occurrences.set(countKey, occurrence);
+    element.dataset.homeContentKey = `${countKey}-${occurrence}`;
+  });
+};
+const applyHomepageContent = (content) => {
+  if (!content || typeof content !== 'object') return;
+  assignHomepageContentKeys();
+  homepageContentTargets().forEach((element) => {
+    const value = content[element.dataset.homeContentKey];
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value.lines) && ['H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(element.tagName)) {
+      element.replaceChildren(...value.lines.flatMap((line, index) => index ? [document.createElement('br'), document.createTextNode(String(line))] : [document.createTextNode(String(line))]));
+    } else if (typeof value.text === 'string') {
+      if (element.matches('a') && element.children.length) {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let textNode = walker.nextNode();
+        let wroteText = false;
+        while (textNode) {
+          if (!textNode.parentElement?.closest('[aria-hidden="true"]')) {
+            textNode.textContent = wroteText ? '' : value.text;
+            wroteText = true;
+          }
+          textNode = walker.nextNode();
+        }
+      } else element.textContent = value.text;
+    }
+    if (element.matches('a') && typeof value.href === 'string') element.setAttribute('href', safeHomepageHref(value.href));
+  });
+};
 const loadHomepageMedia = async () => {
   if (!isHomepage) return;
   try {
-    const rows = await window.projectskevvDb.from('home_media').select('id,media_url', 'status=eq.published');
-    rows.forEach((row) => applyHomepageMedia(row.id, row.media_url));
+    assignHomepageContentKeys();
+    const results = await Promise.race([
+      Promise.allSettled([
+        window.projectskevvDb.from('home_media').select('id,media_url', 'status=eq.published'),
+        window.projectskevvDb.from('home_content').select('content', 'id=eq.homepage&status=eq.published'),
+        window.projectskevvDb.from('home_settings').select('logo_text,social_links,status', 'id=eq.global&status=eq.published')
+      ]),
+      new Promise((resolve) => window.setTimeout(() => resolve(null), 5000))
+    ]);
+    if (!results) return;
+    const [mediaResult, contentResult, settingsResult] = results;
+    if (mediaResult.status === 'fulfilled') mediaResult.value.forEach((row) => applyHomepageMedia(row.id, row.media_url));
+    else console.error(mediaResult.reason);
+    if (contentResult.status === 'fulfilled' && contentResult.value[0]?.content) applyHomepageContent(contentResult.value[0].content);
+    else if (contentResult.status === 'rejected') console.error(contentResult.reason);
+    if (settingsResult.status === 'fulfilled' && settingsResult.value[0]) applyHomepageSettings(settingsResult.value[0]);
+    else if (settingsResult.status === 'rejected') console.error(settingsResult.reason);
   } catch (error) { console.error(error); }
+  finally { delete document.documentElement.dataset.homeHydrating; }
 };
 loadHomepageMedia();
 
@@ -1720,39 +1787,10 @@ document.querySelectorAll('.about-studio-play').forEach((button) => {
 });
 
 const heroPanelVideo = document.querySelector('.hero-side-panel-video');
-const heroPanelPlay = document.querySelector('.hero-panel-play');
-
-if (heroPanelVideo && heroPanelPlay) {
-  const heroSidePanel = heroPanelVideo.closest('.hero-side-panel');
-  const heroPanelIcon = heroPanelPlay.querySelector('span');
-  const syncHeroPanelPlayback = () => {
-    const isPlaying = !heroPanelVideo.paused && !heroPanelVideo.ended;
-    heroPanelPlay.setAttribute('aria-pressed', String(isPlaying));
-    heroPanelPlay.setAttribute('aria-label', isPlaying ? 'Pause studio film' : 'Play studio film');
-    if (heroPanelIcon) heroPanelIcon.textContent = isPlaying ? '❚❚' : '▶';
-  };
-
-  heroPanelPlay.addEventListener('click', async () => {
-    if (!heroPanelVideo.paused) {
-      heroPanelVideo.pause();
-      return;
-    }
-
-    try {
-      await heroPanelVideo.play();
-    } catch (error) {
-      heroSidePanel?.classList.remove('is-playing');
-      syncHeroPanelPlayback();
-      console.warn('The studio film could not be played.', error);
-    }
-  });
-
-  heroPanelVideo.addEventListener('play', syncHeroPanelPlayback);
-  heroPanelVideo.addEventListener('pause', syncHeroPanelPlayback);
-  heroPanelVideo.addEventListener('ended', syncHeroPanelPlayback);
-  heroPanelVideo.addEventListener('playing', () => heroSidePanel?.classList.add('is-playing'));
-  heroPanelVideo.addEventListener('error', () => heroSidePanel?.classList.remove('is-playing'));
-  syncHeroPanelPlayback();
+if (heroPanelVideo) {
+  heroPanelVideo.autoplay = true;
+  heroPanelVideo.muted = true;
+  heroPanelVideo.play().catch(() => {});
 }
 
 document.querySelectorAll('.service-accordion-header').forEach((header) => {
@@ -1998,7 +2036,8 @@ if (cmsPreview) {
     .cms-editor-target.cms-editor-selected { outline: 2px solid #087ef5 !important; outline-offset: 4px !important; z-index: 21 !important; }
     .cms-editor-target[contenteditable="true"]:focus { outline: 2px solid #f59e0b !important; outline-offset: 4px !important; }
     .cms-editor-badge { background: #087ef5; border-radius: 3px; color: #fff; font: 500 10px/1 Inter, Arial, sans-serif; padding: 4px 6px; pointer-events: none; position: fixed; white-space: nowrap; z-index: 2147483647; }
-    .cms-media-editor { background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; bottom: 18px; box-shadow: 0 12px 35px rgba(0,0,0,.18); color: #222; font: 13px/1.35 Inter, Arial, sans-serif; padding: 13px; position: fixed; right: 18px; width: 285px; z-index: 2147483646; }
+    .cms-media-editor { background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; bottom: 18px; box-shadow: 0 12px 35px rgba(0,0,0,.18); color: #222; font: 13px/1.35 Inter, Arial, sans-serif; padding: 13px; position: fixed; right: 18px; max-width: calc(100vw - 32px); width: 285px; z-index: 2147483646; }
+    .cms-media-editor.is-drop-ready { border: 2px dashed #087ef5; background: #f2f8ff; }
     .cms-media-editor-header { align-items: center; display: flex; justify-content: space-between; }
     .cms-media-editor-header button { background: none; border: 0; color: #777; cursor: pointer; font-size: 20px; line-height: 1; padding: 0; }
     .cms-media-editor-name { color: #777; font-size: 11px; margin: 10px 0; }
@@ -2069,6 +2108,24 @@ if (cmsPreview) {
     .cms-home-social-row { display: grid; gap: 5px; grid-template-columns: 62px 1fr; margin-bottom: 6px; }
     .cms-home-settings-apply { background: #087ef5; border: 0; border-radius: 4px; color: #fff; cursor: pointer; font-size: 11px; margin-top: 8px; padding: 8px 10px; width: 100%; }
     .cms-home-settings-editor small { color: #999; display: block; font-size: 10px; margin-top: 10px; }
+    .cms-link-editor { background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; bottom: 18px; box-shadow: 0 12px 35px rgba(0,0,0,.18); color: #222; font: 13px/1.35 Inter, Arial, sans-serif; padding: 13px; position: fixed; right: 18px; width: 285px; z-index: 2147483646; }
+    .cms-link-editor label { color: #555; display: block; font-size: 11px; }
+    .cms-link-editor input { border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; display: block; margin-top: 5px; padding: 8px; width: 100%; }
+    .cms-link-editor button { background: #087ef5; border: 0; border-radius: 4px; color: #fff; cursor: pointer; margin-top: 8px; padding: 8px 10px; width: 100%; }
+    .cms-featured-project-editor, .cms-mission-cards-editor { background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; bottom: 18px; box-shadow: 0 12px 35px rgba(0,0,0,.18); color: #222; font: 13px/1.35 Inter, Arial, sans-serif; left: 18px; max-height: calc(100vh - 36px); max-width: calc(100vw - 36px); overflow: auto; padding: 14px; position: fixed; width: 330px; z-index: 2147483646; }
+    .cms-featured-project-editor-header, .cms-mission-cards-editor-header { align-items: center; display: flex; justify-content: space-between; }
+    .cms-featured-project-editor-header button { background: none; border: 0; color: #777; cursor: pointer; font-size: 20px; line-height: 1; padding: 0; }
+    .cms-featured-project-editor > p, .cms-mission-cards-editor > p { color: #777; font-size: 11px; margin: 7px 0 14px; }
+    .cms-featured-project-slide-row { border-top: 1px solid #eee; display: grid; gap: 7px; padding: 10px 0; }
+    .cms-featured-project-slide-row > strong { color: #777; font-size: 10px; }
+    .cms-featured-project-slide-row label { color: #555; display: grid; font-size: 11px; gap: 4px; }
+    .cms-featured-project-slide-row input, .cms-featured-project-slide-row textarea { border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font: 12px/1.4 Inter, Arial, sans-serif; padding: 7px; resize: vertical; width: 100%; }
+    .cms-home-media-actions { display: flex; gap: 7px; margin: 10px 0 4px; }
+    .cms-home-media-actions button, .cms-mission-media-button { background: #f3f5f8; border: 1px solid #d9dfe8; border-radius: 4px; color: #333; cursor: pointer; font: 11px Inter, Arial, sans-serif; padding: 8px; }
+    .cms-home-media-actions button { flex: 1; }
+    .cms-mission-media-button { justify-self: start; }
+    .cms-featured-project-save { background: #087ef5; border: 0; border-radius: 4px; color: #fff; cursor: pointer; margin-top: 4px; padding: 9px 10px; width: 100%; }
+    .cms-featured-project-editor small, .cms-mission-cards-editor small { color: #999; display: block; font-size: 10px; margin-top: 8px; }
   `;
   document.head.appendChild(cmsEditorStyle);
 
@@ -2090,9 +2147,13 @@ if (cmsPreview) {
     element.classList.add('cms-editor-target');
     element.dataset.editorLabel = cmsEditorLabel(element);
   });
+  document.querySelectorAll('.hero-side-panel-poster, .hero-side-panel-video').forEach((element) => {
+    element.classList.add('cms-editor-target');
+    element.dataset.editorLabel = element.matches('video') ? 'Side panel video' : 'Side panel image';
+  });
 
-  const cmsLockedMedia = (element) => isHomepage && element.matches(homepageCustomMediaSelector) ? false : isLegalPage ? false : Boolean(element.closest('.hero-side-panel, .mission-scroll, .footer-services, [class*="projects"], [class*="services"], [class*="journal"], a[href*="projects"], a[href*="services"], a[href*="journal"]'));
-  const cmsLockedContent = (element) => isLegalPage ? false : Boolean(element.closest('#projects, #services, #journal, .featured-project, .footer-services, [class*="projects"], [class*="services"], [class*="journal"], a[href*="projects"], a[href*="services"], a[href*="journal"]'));
+  const cmsLockedMedia = (element) => isHomepage ? isHomepageLockedMedia(element) : isLegalPage ? false : Boolean(element.closest('.hero-side-panel, .mission-scroll, .footer-services, [class*="projects"], [class*="services"], [class*="journal"], a[href*="projects"], a[href*="services"], a[href*="journal"]'));
+  const cmsLockedContent = (element) => isHomepage ? Boolean(element.closest('#projects, #services, #journal, .home-project-showcase, .project-detail-page, .projects-page, .service-detail-page, .services-page, .journal-page, .journal-article-page, .footer-services')) : isLegalPage ? false : Boolean(element.closest('#projects, #services, #journal, .featured-project, .footer-services, [class*="projects"], [class*="services"], [class*="journal"], a[href*="projects"], a[href*="services"], a[href*="journal"]'));
   const cmsTextSelector = 'h1, h2, h3, h4, h5, h6, p, span, a, button, li, label, summary, dd';
   const cmsMediaEditor = document.createElement('aside');
   cmsMediaEditor.className = 'cms-media-editor';
@@ -2103,7 +2164,7 @@ if (cmsPreview) {
       <button type="button" data-cms-media-close aria-label="Close media editor">×</button>
     </div>
     <p class="cms-media-editor-name" data-cms-media-name></p>
-    <label class="cms-media-file">Choose image or video<input type="file" accept="image/*,video/*" data-cms-media-file /></label>
+    <label class="cms-media-file">Choose or drop an image or video<input type="file" accept="image/*,video/mp4,video/webm" data-cms-media-file /></label>
     <div class="cms-media-url-row"><input type="url" placeholder="Paste media URL" data-cms-media-url /><button type="button" data-cms-media-apply>Apply</button></div>
     <small data-cms-media-status>Paste a URL, then use Publish in the CMS bar to save it.</small>
   `;
@@ -2163,6 +2224,123 @@ if (cmsPreview) {
   const cmsMediaApply = cmsMediaEditor.querySelector('[data-cms-media-apply]');
   const cmsMediaClose = cmsMediaEditor.querySelector('[data-cms-media-close]');
   const cmsMediaStatus = cmsMediaEditor.querySelector('[data-cms-media-status]');
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || event.data?.source !== 'projectskevv-cms-home-admin' || event.data.type !== 'media-saved') return;
+    cmsMediaStatus.textContent = event.data.ok ? 'Saved and published on Home.' : `Upload succeeded, but the Supabase save failed: ${event.data.message || 'unknown error'}`;
+  });
+  const cmsLinkEditor = document.createElement('aside');
+  cmsLinkEditor.className = 'cms-link-editor';
+  cmsLinkEditor.hidden = true;
+  cmsLinkEditor.innerHTML = '<label>Link destination<input type="url" data-cms-link-url placeholder="https://example.com" /></label><button type="button" data-cms-link-save>Save link</button>';
+  document.body.appendChild(cmsLinkEditor);
+  const cmsLinkUrl = cmsLinkEditor.querySelector('[data-cms-link-url]');
+  let cmsActiveLink = null;
+  cmsLinkEditor.querySelector('[data-cms-link-save]').addEventListener('click', () => {
+    if (!cmsActiveLink) return;
+    cmsActiveLink.setAttribute('href', safeHomepageHref(cmsLinkUrl.value));
+    const key = cmsActiveLink.dataset.homeContentKey;
+    if (key) postCmsHomeChange({ type: 'content-change', key, text: cmsActiveLink.textContent.trim(), href: cmsActiveLink.getAttribute('href') });
+    cmsLinkEditor.hidden = true;
+  });
+  const cmsFeaturedProjectEditor = document.createElement('aside');
+  cmsFeaturedProjectEditor.className = 'cms-featured-project-editor';
+  cmsFeaturedProjectEditor.hidden = true;
+  cmsFeaturedProjectEditor.innerHTML = '<div class="cms-featured-project-editor-header"><strong>Hero side panel</strong><button type="button" data-cms-featured-close aria-label="Close featured cards editor">×</button></div><p>Change the panel image and film, then edit its rotating card copy.</p><div class="cms-home-media-actions"><button type="button" data-cms-side-poster>Edit panel image</button><button type="button" data-cms-side-video>Edit panel video</button></div><div data-cms-featured-slides></div><button class="cms-featured-project-save" type="button" data-cms-featured-save>Save card text</button><small>Media saves immediately. Choose Publish to keep text changes on Home.</small>';
+  document.body.appendChild(cmsFeaturedProjectEditor);
+  const cmsFeaturedSlides = cmsFeaturedProjectEditor.querySelector('[data-cms-featured-slides]');
+  const cmsFeaturedClose = cmsFeaturedProjectEditor.querySelector('[data-cms-featured-close]');
+  const cmsFeaturedSave = cmsFeaturedProjectEditor.querySelector('[data-cms-featured-save]');
+  const cmsFeaturedPoster = cmsFeaturedProjectEditor.querySelector('[data-cms-side-poster]');
+  const cmsFeaturedVideo = cmsFeaturedProjectEditor.querySelector('[data-cms-side-video]');
+  const closeCmsFeaturedProjectEditor = () => { cmsFeaturedProjectEditor.hidden = true; };
+  const openCmsFeaturedProjectEditor = () => {
+    const slides = [...document.querySelectorAll('.featured-project-slide')];
+    assignHomepageContentKeys();
+    cmsFeaturedSlides.replaceChildren();
+    slides.forEach((slide, index) => {
+      const title = slide.querySelector('h3');
+      const description = slide.querySelector('p:not(.featured-index)');
+      const row = document.createElement('div');
+      row.className = 'cms-featured-project-slide-row';
+      row.innerHTML = `<strong>Card ${index + 1}</strong><label>Title<input type="text" data-featured-title /></label><label>Description<textarea rows="2" data-featured-description></textarea></label>`;
+      row.querySelector('[data-featured-title]').value = title?.textContent.trim() || '';
+      row.querySelector('[data-featured-description]').value = description?.textContent.trim() || '';
+      cmsFeaturedSlides.appendChild(row);
+    });
+    cmsFeaturedProjectEditor.hidden = false;
+    cmsMissionCardsEditor.hidden = true;
+    cmsLinkEditor.hidden = true;
+  };
+  cmsFeaturedClose.addEventListener('click', closeCmsFeaturedProjectEditor);
+  cmsFeaturedSave.addEventListener('click', () => {
+    const slides = [...document.querySelectorAll('.featured-project-slide')];
+    [...cmsFeaturedSlides.querySelectorAll('.cms-featured-project-slide-row')].forEach((row, index) => {
+      const slide = slides[index];
+      if (!slide) return;
+      const title = slide.querySelector('h3');
+      const description = slide.querySelector('p:not(.featured-index)');
+      const titleValue = row.querySelector('[data-featured-title]').value.trim();
+      const descriptionValue = row.querySelector('[data-featured-description]').value.trim();
+      if (title) {
+        title.textContent = titleValue;
+        postCmsHomeChange({ type: 'content-change', key: title.dataset.homeContentKey, text: titleValue });
+      }
+      if (description) {
+        description.textContent = descriptionValue;
+        postCmsHomeChange({ type: 'content-change', key: description.dataset.homeContentKey, text: descriptionValue });
+      }
+    });
+    closeCmsFeaturedProjectEditor();
+  });
+  const cmsMissionCardsEditor = document.createElement('aside');
+  cmsMissionCardsEditor.className = 'cms-mission-cards-editor';
+  cmsMissionCardsEditor.hidden = true;
+  cmsMissionCardsEditor.innerHTML = '<div class="cms-featured-project-editor-header"><strong>Mission service cards</strong><button type="button" data-cms-mission-close aria-label="Close mission cards editor">×</button></div><p>Edit each card title and description.</p><div data-cms-mission-cards></div><button class="cms-featured-project-save" type="button" data-cms-mission-save>Save changes</button><small>Choose Publish in the CMS bar to keep these changes on Home.</small>';
+  document.body.appendChild(cmsMissionCardsEditor);
+  const cmsMissionCards = cmsMissionCardsEditor.querySelector('[data-cms-mission-cards]');
+  const cmsMissionClose = cmsMissionCardsEditor.querySelector('[data-cms-mission-close]');
+  const cmsMissionSave = cmsMissionCardsEditor.querySelector('[data-cms-mission-save]');
+  const closeCmsMissionCardsEditor = () => { cmsMissionCardsEditor.hidden = true; };
+  const openCmsMissionCardsEditor = () => {
+    const cards = [...document.querySelectorAll('.mission-service-card')];
+    assignHomepageContentKeys();
+    cmsMissionCards.replaceChildren();
+    cards.forEach((card, index) => {
+      const title = card.querySelector('h3');
+      const description = card.querySelector('p');
+      const row = document.createElement('div');
+      row.className = 'cms-featured-project-slide-row';
+      row.innerHTML = `<strong>Card ${index + 1}</strong><label>Title<textarea rows="2" data-mission-title></textarea></label><label>Description<textarea rows="3" data-mission-description></textarea></label><button class="cms-mission-media-button" type="button" data-mission-media="${index}">Change card image or video</button>`;
+      row.querySelector('[data-mission-title]').value = title?.innerText.trim() || '';
+      row.querySelector('[data-mission-description]').value = description?.textContent.trim() || '';
+      cmsMissionCards.appendChild(row);
+    });
+    cmsMissionCardsEditor.hidden = false;
+    cmsFeaturedProjectEditor.hidden = true;
+    cmsLinkEditor.hidden = true;
+  };
+  cmsMissionClose.addEventListener('click', closeCmsMissionCardsEditor);
+  cmsMissionSave.addEventListener('click', () => {
+    const cards = [...document.querySelectorAll('.mission-service-card')];
+    [...cmsMissionCards.querySelectorAll('.cms-featured-project-slide-row')].forEach((row, index) => {
+      const card = cards[index];
+      if (!card) return;
+      const title = card.querySelector('h3');
+      const description = card.querySelector('p');
+      const lines = row.querySelector('[data-mission-title]').value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const titleText = lines.join(' ');
+      const descriptionText = row.querySelector('[data-mission-description]').value.trim();
+      if (title) {
+        title.replaceChildren(...lines.flatMap((line, lineIndex) => lineIndex ? [document.createElement('br'), document.createTextNode(line)] : [document.createTextNode(line)]));
+        postCmsHomeChange({ type: 'content-change', key: title.dataset.homeContentKey, text: titleText, lines });
+      }
+      if (description) {
+        description.textContent = descriptionText;
+        postCmsHomeChange({ type: 'content-change', key: description.dataset.homeContentKey, text: descriptionText });
+      }
+    });
+    closeCmsMissionCardsEditor();
+  });
   const cmsMediaSource = (media) => {
     if (media.dataset.cmsMediaUrl) return media.dataset.cmsMediaUrl;
     const property = media.matches('.menu-grid-thumbs i') ? '--thumb' : media.matches('.swa-panel') ? '--swa-image' : '';
@@ -2171,24 +2349,24 @@ if (cmsPreview) {
     const match = value.match(/^url\(["']?(.*?)["']?\)$/i);
     return match?.[1] || '';
   };
-  const uploadCmsHomeImage = async (file, id) => {
-    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
-    if (!allowedTypes.has(file.type)) throw new Error('Choose a JPG, PNG, WebP, GIF, or AVIF image.');
-    if (file.size > 15 * 1024 * 1024) throw new Error('Images must be 15 MB or smaller.');
-    const extension = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const uploadCmsHomeMedia = async (file) => {
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'video/mp4', 'video/webm']);
+    if (!allowedTypes.has(file.type)) throw new Error('Choose a JPG, PNG, WebP, GIF, AVIF, MP4, or WebM file.');
+    if (file.size > 100 * 1024 * 1024) throw new Error('Files must be 100 MB or smaller.');
+    const extension = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || (file.type.startsWith('video/') ? 'mp4' : 'jpg');
     const uniqueId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const objectPath = `home/${id}/${uniqueId}.${extension}`;
+    const objectPath = `home/${homepageMediaKey(cmsActiveMedia)}/${uniqueId}.${extension}`;
     const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+    const accessToken = window.parent !== window ? window.parent.projectskevvAdminAccessToken : '';
     const response = await fetch(`${SUPABASE_URL}/storage/v1/object/projectskevv-media/${encodedPath}`, {
       method: 'POST',
-      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': file.type, 'x-upsert': 'false' },
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${accessToken || SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': file.type, 'x-upsert': 'false' },
       body: file
     });
     if (!response.ok) {
-      let details = await response.text();
-      try { details = JSON.parse(details).message || JSON.parse(details).error || details; } catch {}
+      const details = await response.text();
       if (/bucket.*not found|not found.*bucket/i.test(details)) throw new Error('The projectskevv-media bucket is missing. Run supabase/012_create_projectskevv_media_bucket.sql in Supabase first.');
-      throw new Error(details || `Upload failed (${response.status}).`);
+      throw new Error(details || `Supabase Storage upload failed (${response.status}).`);
     }
     return `${SUPABASE_URL}/storage/v1/object/public/projectskevv-media/${encodedPath}`;
   };
@@ -2199,9 +2377,9 @@ if (cmsPreview) {
     cmsMediaEditorOpen = true;
     cmsMediaEditor.hidden = false;
     cmsMediaName.textContent = `${media.tagName.toLowerCase() === 'video' ? 'Video' : 'Image'} selected`;
-    cmsMediaFile.accept = isHomepage ? 'image/jpeg,image/png,image/webp,image/gif,image/avif' : 'image/*,video/*';
+    cmsMediaFile.accept = media.matches('.hero-background-video, .hero-side-panel-video') ? 'video/mp4,video/webm' : media.matches('.hero-side-panel-poster') ? 'image/*' : 'image/*,video/mp4,video/webm';
     cmsMediaUrl.value = cmsMediaSource(media);
-    cmsMediaStatus.textContent = isHomepage && media.matches(homepageCustomMediaSelector) ? 'Upload the image to Storage, then choose Publish to save it on Home.' : 'Paste a URL, then use Publish in the CMS bar to save it.';
+    cmsMediaStatus.textContent = isHomepage ? 'Upload to Supabase Storage or paste a media URL. Home media saves automatically.' : 'Paste a URL, then use Publish in the CMS bar to save it.';
     const bounds = media.getBoundingClientRect();
     const panelWidth = cmsMediaEditor.offsetWidth || 285;
     const panelHeight = cmsMediaEditor.offsetHeight || 180;
@@ -2215,26 +2393,43 @@ if (cmsPreview) {
     document.querySelectorAll('.cms-editor-selected').forEach((element) => element.classList.remove('cms-editor-selected'));
     media.classList.add('cms-editor-selected');
   };
+  cmsFeaturedPoster.addEventListener('click', () => { cmsFeaturedProjectEditor.hidden = true; openCmsMediaEditor(document.querySelector('.hero-side-panel-poster')); });
+  cmsFeaturedVideo.addEventListener('click', () => { cmsFeaturedProjectEditor.hidden = true; openCmsMediaEditor(document.querySelector('.hero-side-panel-video')); });
+  cmsMissionCards.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-mission-media]');
+    if (!button) return;
+    const imageIndex = button.dataset.missionMedia;
+    cmsMissionCardsEditor.hidden = true;
+    openCmsMediaEditor(document.querySelector(`.mission-feature-image[data-mission-image="${imageIndex}"]`));
+  });
 
   const applyCmsMedia = (source) => {
     if (!cmsActiveMedia || !source) return;
+    const sourceIsVideo = /\.(mp4|webm|ogg|mov|m4v)(?:[?#].*)?$/i.test(source);
+    if (cmsActiveMedia.matches('.hero-background-video, .hero-side-panel-video') && !sourceIsVideo) {
+      cmsMediaStatus.textContent = 'Choose a video URL or upload a video for this hero slot.';
+      return;
+    }
+    if (cmsActiveMedia.matches('.hero-side-panel-poster') && sourceIsVideo) {
+      cmsMediaStatus.textContent = 'Choose an image URL or upload an image for the side panel poster.';
+      return;
+    }
     const homeMediaId = isHomepage && !cmsLockedMedia(cmsActiveMedia) ? homepageMediaKey(cmsActiveMedia) : '';
     if (homeMediaId && cmsActiveMedia.matches(homepageCustomMediaSelector)) {
       setCmsMediaSource(cmsActiveMedia, source);
       if (window.parent !== window) window.parent.postMessage({ source: 'projectskevv-cms-home', type: 'media-change', id: homeMediaId, value: source }, '*');
-      cmsMediaEditor.hidden = true;
-      cmsMediaEditorOpen = false;
+      cmsMediaStatus.textContent = 'Saving media to Supabase…';
       return;
     }
     if (cmsActiveObjectUrl) URL.revokeObjectURL(cmsActiveObjectUrl);
     cmsActiveObjectUrl = source;
-    const sourceIsVideo = /\.(mp4|webm|ogg|mov)(?:[?#].*)?$/i.test(source);
     const mediaIsVideo = cmsActiveMedia.tagName.toLowerCase() === 'video';
     if (sourceIsVideo !== mediaIsVideo) {
       const replacement = document.createElement(sourceIsVideo ? 'video' : 'img');
       replacement.className = cmsActiveMedia.className;
       replacement.dataset.editorLabel = sourceIsVideo ? 'Video' : 'Image';
       if (homeMediaId) replacement.dataset.homeMediaKey = homeMediaId;
+      if (cmsActiveMedia.dataset.missionImage) replacement.dataset.missionImage = cmsActiveMedia.dataset.missionImage;
       replacement.alt = cmsActiveMedia.alt || '';
       cmsActiveMedia.replaceWith(replacement);
       cmsActiveMedia = replacement;
@@ -2256,8 +2451,9 @@ if (cmsPreview) {
     if (isCmsJournalDetail) postCmsJournalChange({ type: 'media-change', field: cmsActiveMedia?.closest('.journal-author') ? 'authorImage' : 'image', value: source });
     if (isLegalPage) postCmsLegalChange();
     if (homeMediaId && window.parent !== window) window.parent.postMessage({ source: 'projectskevv-cms-home', type: 'media-change', id: homeMediaId, value: source }, '*');
-    cmsMediaEditor.hidden = true;
-    cmsMediaEditorOpen = false;
+    cmsMediaStatus.textContent = homeMediaId ? 'Saving media to Supabase…' : cmsMediaStatus.textContent;
+    cmsMediaEditor.hidden = !homeMediaId;
+    cmsMediaEditorOpen = Boolean(homeMediaId);
   };
 
   cmsMediaFile.addEventListener('change', async () => {
@@ -2265,11 +2461,11 @@ if (cmsPreview) {
     if (!file) return;
     if (isHomepage && cmsActiveMedia && !cmsLockedMedia(cmsActiveMedia)) {
       cmsMediaFile.disabled = true;
-      cmsMediaStatus.textContent = 'Uploading image to Supabase Storage…';
+      cmsMediaStatus.textContent = 'Uploading to Supabase Storage...';
       try {
-        const source = await uploadCmsHomeImage(file, homepageMediaKey(cmsActiveMedia));
+        const source = await uploadCmsHomeMedia(file);
         applyCmsMedia(source);
-        cmsMediaStatus.textContent = 'Uploaded. Choose Publish in the CMS bar to save this image on Home.';
+        cmsMediaStatus.textContent = 'Uploaded to Storage. Saving the media link...';
       } catch (error) {
         cmsMediaStatus.textContent = `Upload failed: ${error.message}`;
         console.error('Unable to upload Home media', error);
@@ -2280,6 +2476,19 @@ if (cmsPreview) {
       return;
     }
     applyCmsMedia(URL.createObjectURL(file));
+  });
+  ['dragenter', 'dragover'].forEach((type) => cmsMediaEditor.addEventListener(type, (event) => { event.preventDefault(); cmsMediaEditor.classList.add('is-drop-ready'); }));
+  ['dragleave', 'drop'].forEach((type) => cmsMediaEditor.addEventListener(type, (event) => { event.preventDefault(); cmsMediaEditor.classList.remove('is-drop-ready'); }));
+  cmsMediaEditor.addEventListener('drop', async (event) => {
+    const requiresVideo = cmsActiveMedia?.matches('.hero-background-video, .hero-side-panel-video');
+    const requiresImage = cmsActiveMedia?.matches('.hero-side-panel-poster');
+    const file = [...(event.dataTransfer?.files || [])].find((item) => (requiresVideo ? item.type.startsWith('video/') : requiresImage ? item.type.startsWith('image/') : item.type.startsWith('image/') || item.type.startsWith('video/')) && (!requiresVideo || ['video/mp4', 'video/webm'].includes(item.type)));
+    if (!file || !cmsActiveMedia || !isHomepage) return;
+    cmsMediaFile.disabled = true;
+    cmsMediaStatus.textContent = 'Uploading to Supabase Storage...';
+    try { applyCmsMedia(await uploadCmsHomeMedia(file)); cmsMediaStatus.textContent = 'Uploaded to Storage. Saving the media link...'; }
+    catch (error) { cmsMediaStatus.textContent = `Upload failed: ${error.message}`; }
+    finally { cmsMediaFile.disabled = false; }
   });
   cmsMediaApply.addEventListener('click', () => applyCmsMedia(cmsMediaUrl.value.trim()));
   cmsMediaClose.addEventListener('click', () => {
@@ -2768,13 +2977,15 @@ if (cmsPreview) {
 
   document.addEventListener('click', (event) => {
     if (event.target.closest?.('.cms-media-editor')) return;
+    if (event.target.closest?.('.cms-featured-project-editor')) return;
+    if (event.target.closest?.('.cms-mission-cards-editor')) return;
     if (event.target.closest?.('.cms-home-settings-editor')) return;
     if (event.target.closest?.('.cms-project-editor')) return;
     if (event.target.closest?.('.cms-service-editor')) return;
     if (event.target.closest?.('.cms-journal-editor')) return;
     if (event.target.closest?.('.cms-accordion-editor')) return;
     if (event.target.closest?.('.cms-pricing-editor')) return;
-    if (isHomepage && event.target.closest?.('.brand-mark, .footer-socials')) {
+    if (isHomepage && event.target.closest?.('.brand-mark, .footer-socials') && !event.target.closest?.('.brand-mark img')) {
       event.preventDefault();
       event.stopPropagation();
       closeCmsProjectEditor();
@@ -2783,6 +2994,32 @@ if (cmsPreview) {
       closeCmsAccordionEditor();
       closeCmsPricingEditor();
       openCmsHomeSettingsEditor();
+      return;
+    }
+    if (isHomepage && event.target.closest?.('.mission-service-card')) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (cmsMediaEditorOpen) { cmsMediaEditor.hidden = true; cmsMediaEditorOpen = false; }
+      closeCmsProjectEditor();
+      closeCmsServiceEditor();
+      closeCmsJournalEditor();
+      closeCmsAccordionEditor();
+      closeCmsPricingEditor();
+      closeCmsFeaturedProjectEditor();
+      openCmsMissionCardsEditor();
+      return;
+    }
+    if (isHomepage && event.target.closest?.('.featured-project')) {
+      if (event.target.closest('.featured-project-controls')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (cmsMediaEditorOpen) { cmsMediaEditor.hidden = true; cmsMediaEditorOpen = false; }
+      closeCmsProjectEditor();
+      closeCmsServiceEditor();
+      closeCmsJournalEditor();
+      closeCmsAccordionEditor();
+      closeCmsPricingEditor();
+      openCmsFeaturedProjectEditor();
       return;
     }
     const media = event.target.closest?.('img, video, .menu-grid-thumbs i[data-home-media-key], .swa-panel[data-home-media-key]');
@@ -2837,7 +3074,7 @@ if (cmsPreview) {
     closeCmsPricingEditor();
     document.querySelectorAll('.cms-editor-selected').forEach((element) => element.classList.remove('cms-editor-selected'));
     target.classList.add('cms-editor-selected');
-    const textTarget = event.target.closest?.(cmsTextSelector);
+    const textTarget = event.target.closest?.('a') || event.target.closest?.(cmsTextSelector);
     if (textTarget && !cmsLockedContent(textTarget) && textTarget.textContent.trim()) {
       textTarget.contentEditable = 'true';
       textTarget.spellcheck = true;
@@ -2845,6 +3082,7 @@ if (cmsPreview) {
       if ((isCmsProjectDetail || isCmsServiceDetail || isHomepage || isLegalPage) && !textTarget.dataset.cmsProjectInputBound) {
         textTarget.dataset.cmsProjectInputBound = 'true';
         textTarget.addEventListener('input', () => {
+          if (isHomepage && textTarget.dataset.homeContentKey) postCmsHomeChange({ type: 'content-change', key: textTarget.dataset.homeContentKey, text: textTarget.textContent.trim(), ...(textTarget.matches('a') ? { href: textTarget.getAttribute('href') || '' } : {}) });
           const field = textTarget.matches('.journal-article-hero h1') ? 'title'
             : textTarget.matches('.journal-article-hero p') ? 'description'
               : textTarget.matches('.journal-article-meta span:first-child strong') ? 'tag'
@@ -2870,6 +3108,16 @@ if (cmsPreview) {
           if (isLegalPage) postCmsLegalChange();
         });
       }
+      if (isHomepage && textTarget.matches('a') && !cmsLockedContent(textTarget)) {
+        cmsActiveLink = textTarget;
+        cmsLinkUrl.value = textTarget.getAttribute('href') || '';
+        cmsLinkEditor.hidden = false;
+        const bounds = textTarget.getBoundingClientRect();
+        cmsLinkEditor.style.left = `${Math.min(Math.max(8, bounds.left), window.innerWidth - 305)}px`;
+        cmsLinkEditor.style.top = `${Math.min(Math.max(8, bounds.bottom + 8), window.innerHeight - 110)}px`;
+        cmsLinkEditor.style.right = 'auto';
+        cmsLinkEditor.style.bottom = 'auto';
+      } else cmsLinkEditor.hidden = true;
     }
     showEditorBadge(target);
   }, true);

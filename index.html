@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>document.documentElement.classList.add('db-hydrating'); if (new URLSearchParams(location.search).has('cms')) document.documentElement.dataset.cmsPreview = 'true';</script>
+    <script>document.documentElement.classList.add('db-hydrating'); if (new URLSearchParams(location.search).has('cms')) document.documentElement.dataset.cmsPreview = 'true'; if (location.pathname === '/' || location.pathname === '/index.html') document.documentElement.dataset.homeHydrating = 'true';</script>
     <meta name="google-site-verification" content="IQnOmV8-P331WYKNp8NJxO-yfDatrh_nw_tXCAO7lZg" />
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-E953BDRXKT"></script>
     <script>
@@ -14,15 +14,19 @@
     </script>
     <link rel="icon" type="image/png" href="assets/projectskevv-logo.png" />
     <link rel="apple-touch-icon" href="assets/projectskevv-logo.png" />
-    <link rel="canonical" href="https://projectskevv.com/" />
+    <link rel="canonical" href="https://projectskevv.vercel.app/" />
     <meta name="description" content="Projectskevv Creatives is a multidisciplinary creative, technical, and media agency based in Nairobi, Kenya." />
+    <meta property="og:site_name" content="Projectskevv Creatives" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://projectskevv.vercel.app/" />
+    <meta property="og:title" content="Projectskevv Creatives" />
     <script type="application/ld+json">
-      {
+      [{
         "@context": "https://schema.org",
         "@type": "Organization",
         "name": "Projectskevv Creatives",
-        "url": "https://projectskevv.com/",
-        "logo": "https://projectskevv.com/assets/projectskevv-logo.png",
+        "url": "https://projectskevv.vercel.app/",
+        "logo": "https://projectskevv.vercel.app/assets/projectskevv-logo.png",
         "description": "A multidisciplinary creative, technical, and media agency based in Nairobi, Kenya.",
         "email": "mailto:info@projectskevv.com",
         "address": {
@@ -32,13 +36,19 @@
         },
         "areaServed": "Worldwide",
         "knowsAbout": ["Art direction", "Branding", "Photography", "Videography", "Editorial design", "Web development", "Digital experiences"]
-      }
+      }, {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Projectskevv Creatives",
+        "alternateName": "Projectskevv",
+        "url": "https://projectskevv.vercel.app/"
+      }]
     </script>
     <title>Projectskevv Creatives</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261127-testimonials-v7" />
+    <link rel="stylesheet" href="styles.css?v=20261129-home-cms-v1" />
   </head>
   <body>
     <header class="site-header">
@@ -58,7 +68,7 @@
       <section class="hero-container" aria-labelledby="hero-title">
         <!-- Background Media -->
         <div class="background-wrapper" aria-hidden="true">
-          <video class="hero-background-video" src="https://res.cloudinary.com/dfedn2xsg/video/upload/v1792131261/Model_interacting_with_botanical_E2_80_A6_20261016085337_20261016090337_lhq0re.mp4" autoplay muted loop playsinline></video>
+          <video class="hero-background-video" data-home-media-key="home-media-1" src="https://res.cloudinary.com/dfedn2xsg/video/upload/v1792131261/Model_interacting_with_botanical_E2_80_A6_20261016085337_20261016090337_lhq0re.mp4" autoplay muted loop playsinline></video>
           <div class="tint-overlay"></div>
         </div>
 
@@ -82,8 +92,8 @@
 
         <!-- Full-height studio panel inspired by the split-screen reference. -->
         <aside class="hero-side-panel" aria-label="Studio film and featured work">
-          <img class="hero-side-panel-poster" src="https://framerusercontent.com/images/daFBEqvccTmPwLaEvq3zBCJm8PU.png" alt="" aria-hidden="true" fetchpriority="high" />
-          <video class="hero-side-panel-video" id="hero-studio-film" aria-hidden="true" muted loop playsinline preload="none" poster="https://framerusercontent.com/images/daFBEqvccTmPwLaEvq3zBCJm8PU.png">
+          <img class="hero-side-panel-poster" data-home-media-key="home-hero-side-poster" src="https://framerusercontent.com/images/daFBEqvccTmPwLaEvq3zBCJm8PU.png" alt="" aria-hidden="true" fetchpriority="high" />
+          <video class="hero-side-panel-video" data-home-media-key="home-hero-side-video" id="hero-studio-film" aria-hidden="true" muted loop playsinline preload="none" poster="https://framerusercontent.com/images/daFBEqvccTmPwLaEvq3zBCJm8PU.png">
             <source src="https://framerusercontent.com/assets/XQ50cojfMrtUMaftAW7d2FzhzE.mp4" type="video/mp4" />
           </video>
           <div class="featured-project">
@@ -96,9 +106,6 @@
             </div>
           </div>
         </aside>
-        <button class="hero-panel-play" type="button" aria-label="Play studio film" aria-pressed="false" aria-controls="hero-studio-film">
-          <span aria-hidden="true">&#9654;</span>
-        </button>
       </section>
 
       <section class="mission-scroll" aria-labelledby="mission-title">
@@ -108,9 +115,9 @@
             <h2 id="mission-title">To give founders the clarity, support, and confidence to build brands they’re proud to grow.</h2>
             <p class="mission-description">Through strategy-led design, Projectskevv transforms ideas into cohesive brand, web, app, and content experiences that feel refined, reliable, and ready for growth.</p>
             <div class="mission-feature-media" aria-hidden="true">
-              <img class="mission-feature-image is-active" src="https://res.cloudinary.com/dfedn2xsg/image/upload/v1792133776/Brand_identity_utzv1z.png" alt="" data-mission-image="0" />
-              <img class="mission-feature-image" src="https://res.cloudinary.com/dfedn2xsg/image/upload/v1792133769/Digital_studio_qjro5l.png" alt="" data-mission-image="1" />
-              <img class="mission-feature-image" src="https://res.cloudinary.com/dfedn2xsg/image/upload/v1792133755/Photo_and_film_fnylvd.png" alt="" data-mission-image="2" />
+              <img class="mission-feature-image is-active" data-home-media-key="home-mission-image-1" src="https://res.cloudinary.com/dfedn2xsg/image/upload/v1792133776/Brand_identity_utzv1z.png" alt="" data-mission-image="0" />
+              <img class="mission-feature-image" data-home-media-key="home-mission-image-2" src="https://res.cloudinary.com/dfedn2xsg/image/upload/v1792133769/Digital_studio_qjro5l.png" alt="" data-mission-image="1" />
+              <img class="mission-feature-image" data-home-media-key="home-mission-image-3" src="https://res.cloudinary.com/dfedn2xsg/image/upload/v1792133755/Photo_and_film_fnylvd.png" alt="" data-mission-image="2" />
             </div>
             <div class="mission-actions">
               <a href="#contact">Inquire <span aria-hidden="true">→</span></a>
@@ -554,7 +561,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jquery.ripples@0.6.3/dist/jquery.ripples.min.js"></script>
-    <script src="script.js?v=20261127-sticky-grid-v1"></script>
+    <script src="script.js?v=20261129-home-cms-v5"></script>
 
   </body>
 </html>

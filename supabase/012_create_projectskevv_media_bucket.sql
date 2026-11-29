@@ -1,4 +1,4 @@
--- Public project and service media uploaded from the admin editor.
+-- Public project, service, and homepage media uploaded from the admin editor.
 -- Run this migration in the Supabase SQL Editor.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -6,8 +6,8 @@ values (
   'projectskevv-media',
   'projectskevv-media',
   true,
-  15728640,
-  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
+  104857600,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'video/mp4', 'video/webm']
 )
 on conflict (id) do update set
   public = excluded.public,

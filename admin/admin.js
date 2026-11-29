@@ -1,6 +1,8 @@
 const adminSupabaseUrl = 'https://afixydlauedkpgplqzbc.supabase.co';
 const adminSupabasePublishableKey = 'sb_publishable_5uotdJcv0WqSC5YCIiDEdw_kW9jHYOV';
 const adminSupabaseAuthKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmaXh5ZGxhdWVka3BncGxxemJjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkzNDgwMzAsImV4cCI6MjEwNDkyNDAzMH0.AIqe_dJcPnEDKGcH8TdKPApFFk3neyiqT8yuQd5lVBc';
+window.projectskevvSupabaseAnonJwt = adminSupabaseAuthKey;
+const cmsSupabaseBearer = () => window.projectskevvAdminAccessToken || adminSupabaseAuthKey;
 const adminUsesVercelAuthProxy = window.location.hostname.endsWith('.vercel.app');
 const adminAuthLoginUrl = '/api/auth/login';
 const adminAuthUserUrl = '/api/auth/session';
@@ -163,6 +165,9 @@ const editingTime = document.querySelector('#cms-editing-time');
 const editorFrameOverlay = document.querySelector('#cms-editor-frame-overlay');
 const homePublishButton = document.querySelector('#cms-home-publish');
 const homeMediaDraft = new Map();
+const homeMediaSaveQueues = new Map();
+const homeContentDraft = new Map();
+let homeSettingsDraft = null;
 let homePricingDraft = null;
 let homePricingSettingsDraft = null;
 const homePricingOriginalIds = new Set();
@@ -183,8 +188,10 @@ const publishHomeMedia = async () => {
     .map(([id, mediaUrl]) => ({ id, media_url: mediaUrl, status: 'published', published_at: new Date().toISOString() }));
   const hasPricingDraft = Array.isArray(homePricingDraft);
   const hasPricingSettingsDraft = Boolean(homePricingSettingsDraft && typeof homePricingSettingsDraft === 'object');
+  const hasContentDraft = homeContentDraft.size > 0;
+  const hasSettingsDraft = Boolean(homeSettingsDraft && typeof homeSettingsDraft === 'object');
   const pricingRows = hasPricingDraft ? homePricingDraft.map((plan, index) => ({ ...plan, sort_order: index, status: 'published', published_at: new Date().toISOString() })) : [];
-  if (!rows.length && !hasPricingDraft && !hasPricingSettingsDraft) {
+  if (!rows.length && !hasPricingDraft && !hasPricingSettingsDraft && !hasContentDraft && !hasSettingsDraft) {
     homePublishButton.textContent = 'Change content first';
     window.setTimeout(() => { homePublishButton.textContent = 'Publish'; }, 1800);
     return;
@@ -195,8 +202,29 @@ const publishHomeMedia = async () => {
     if (rows.length) {
       const response = await fetch(`${adminSupabaseUrl}/rest/v1/home_media?on_conflict=id`, {
         method: 'POST',
-        headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${adminSupabasePublishableKey}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${cmsSupabaseBearer()}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(rows)
+      });
+      if (!response.ok) throw new Error(await response.text());
+    }
+    if (hasContentDraft) {
+      const currentResponse = await fetch(`${adminSupabaseUrl}/rest/v1/home_content?select=content&id=eq.homepage&limit=1`, { headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${cmsSupabaseBearer()}`, Accept: 'application/json' } });
+      if (!currentResponse.ok) throw new Error(await currentResponse.text());
+      const currentRows = await currentResponse.json();
+      const content = { ...(currentRows[0]?.content || {}), ...Object.fromEntries(homeContentDraft) };
+      const response = await fetch(`${adminSupabaseUrl}/rest/v1/home_content?on_conflict=id`, {
+        method: 'POST',
+        headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${cmsSupabaseBearer()}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ id: 'homepage', content, status: 'published', published_at: new Date().toISOString() }])
+      });
+      if (!response.ok) throw new Error(await response.text());
+    }
+    if (hasSettingsDraft) {
+      const settings = { id: 'global', logo_text: String(homeSettingsDraft.logo_text || 'Projectskevv').trim(), social_links: Array.isArray(homeSettingsDraft.social_links) ? homeSettingsDraft.social_links : [], status: 'published', published_at: new Date().toISOString() };
+      const response = await fetch(`${adminSupabaseUrl}/rest/v1/home_settings?on_conflict=id`, {
+        method: 'POST',
+        headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${cmsSupabaseBearer()}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([settings])
       });
       if (!response.ok) throw new Error(await response.text());
     }
@@ -238,6 +266,8 @@ const publishHomeMedia = async () => {
     homePricingDraft = null;
     homePricingSettingsDraft = null;
     homeMediaDraft.clear();
+    homeContentDraft.clear();
+    homeSettingsDraft = null;
     homePublishButton.textContent = 'Published';
   } catch (error) {
     homePublishButton.textContent = 'Publish failed';
@@ -250,7 +280,27 @@ const publishHomeMedia = async () => {
 
 window.addEventListener('message', (event) => {
   if (event.source !== pageFrame?.contentWindow || event.data?.source !== 'projectskevv-cms-home') return;
-  if (event.data.type === 'media-change' && event.data.id && event.data.value) homeMediaDraft.set(event.data.id, event.data.value);
+  if (event.data.type === 'media-change' && event.data.id && event.data.value) {
+    const { id, value } = event.data;
+    homeMediaDraft.set(id, value);
+    const previousSave = homeMediaSaveQueues.get(id) || Promise.resolve();
+    const save = previousSave.catch(() => {}).then(() => fetch(`${adminSupabaseUrl}/rest/v1/home_media?on_conflict=id`, {
+      method: 'POST',
+      headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${cmsSupabaseBearer()}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ id, media_url: value, status: 'published', published_at: new Date().toISOString() }])
+    }));
+    homeMediaSaveQueues.set(id, save);
+    save.then(async (response) => {
+      if (!response.ok) throw new Error(await response.text());
+      if (homeMediaDraft.get(id) === value) homeMediaDraft.delete(id);
+      pageFrame.contentWindow.postMessage({ source: 'projectskevv-cms-home-admin', type: 'media-saved', id, ok: true }, '*');
+    }).catch((error) => {
+      console.error('Unable to save Home media', error);
+      pageFrame.contentWindow.postMessage({ source: 'projectskevv-cms-home-admin', type: 'media-saved', id, ok: false, message: error.message }, '*');
+    }).finally(() => { if (homeMediaSaveQueues.get(id) === save) homeMediaSaveQueues.delete(id); });
+  }
+  if (event.data.type === 'content-change' && event.data.key) homeContentDraft.set(event.data.key, { text: String(event.data.text || ''), ...(Array.isArray(event.data.lines) ? { lines: event.data.lines.map((line) => String(line)) } : {}), ...(typeof event.data.href === 'string' ? { href: event.data.href } : {}) });
+  if (event.data.type === 'settings-change' && event.data.settings) homeSettingsDraft = event.data.settings;
   if (event.data.type === 'pricing-change') {
     if (Array.isArray(event.data.plans)) homePricingDraft = event.data.plans;
     if (event.data.settings) homePricingSettingsDraft = event.data.settings;

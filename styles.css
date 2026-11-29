@@ -25,6 +25,8 @@ html.db-hydrating:not([data-cms-preview]) #journal .journal-grid {
   visibility: hidden;
 }
 
+html[data-home-hydrating] body { visibility: hidden; }
+
 html.db-hydrating:not([data-cms-preview]) .db-content-ready {
   visibility: visible !important;
 }
