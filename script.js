@@ -527,11 +527,35 @@ const initMediaViewer = () => {
     resumePageScroll();
   });
 
+  document.querySelectorAll('.studio-media-image').forEach((container) => {
+    const video = container.querySelector('.studio-media-video');
+    const trigger = container.querySelector('.play-button');
+    if (!video || !trigger) return;
+    const updatePlaybackState = (isPlaying) => {
+      container.classList.toggle('is-playing', isPlaying);
+      trigger.setAttribute('aria-label', `${isPlaying ? 'Pause' : 'Play'} featured studio film`);
+      const label = trigger.querySelector('span');
+      if (label) label.textContent = isPlaying ? 'PAUSE FILM' : 'PLAY FILM';
+    };
+    video.addEventListener('play', () => updatePlaybackState(true));
+    video.addEventListener('pause', () => updatePlaybackState(false));
+    video.addEventListener('ended', () => {
+      video.currentTime = 0;
+      updatePlaybackState(false);
+    });
+  });
+
   document.addEventListener('click', (event) => {
     const trigger = event.target.closest('.play-button, .brands-play');
     if (!trigger) return;
     event.preventDefault();
-    const source = trigger.closest('.studio-media-image, .brands-featured-card')?.querySelector('video, img');
+    const studioVideo = trigger.closest('.studio-media-image')?.querySelector('.studio-media-video');
+    if (studioVideo) {
+      if (studioVideo.paused) studioVideo.play().catch(() => {});
+      else studioVideo.pause();
+      return;
+    }
+    const source = trigger.closest('.brands-featured-card')?.querySelector('video, img');
     if (!source) return;
 
     const sourceUrl = source.currentSrc || source.src;
@@ -916,64 +940,62 @@ const initHomeProjectShowcase = () => {
 
 initHomeProjectShowcase();
 
-const initTestimonialScrollMotion = () => {
-  const section = document.querySelector('[data-testimonial-scroll]');
-  const space = section?.querySelector('[data-testimonial-space]');
-  const stage = section?.querySelector('[data-testimonial-stage]');
-  const cards = Array.from(section?.querySelectorAll('[data-testimonial-slide]') || []);
-  const countLabel = section?.querySelector('[data-testimonial-count]');
-  const progressBar = section?.querySelector('[data-testimonial-progress]');
-  if (!section || !space || !stage || !cards.length) return;
+const initTestimonialDrawer = () => {
+  const drawer = document.querySelector('[data-testimonial-drawer]');
+  const carousel = drawer?.querySelector('[data-testimonial-carousel]');
+  const tabs = Array.from(drawer?.querySelectorAll('[role="tab"]') || []);
+  if (!drawer || !carousel || !tabs.length) return;
 
-  let frame = null;
-  let activeIndex = -1;
-  const clamp = (value) => Math.max(0, Math.min(1, value));
-  space.style.height = `${(cards.length + 1) * 100}svh`;
-  section.dataset.motionReady = 'true';
+  const fields = {
+    name: drawer.querySelector('[data-testimonial-name]'),
+    number: drawer.querySelector('[data-testimonial-number]'),
+    category: drawer.querySelector('[data-testimonial-category]'),
+    quote: drawer.querySelector('[data-testimonial-quote]'),
+    cite: drawer.querySelector('[data-testimonial-cite]'),
+    role: drawer.querySelector('[data-testimonial-role]'),
+    image: drawer.querySelector('[data-testimonial-image]')
+  };
 
-  const update = () => {
-    frame = null;
-    const range = Math.max(1, space.offsetHeight - stage.offsetHeight);
-    const progress = clamp(-section.getBoundingClientRect().top / range);
-    const position = progress * (cards.length - 1);
-    const selectedIndex = Math.min(cards.length - 1, Math.round(position));
-    const mobile = window.matchMedia('(max-width: 760px)').matches;
-    const horizontalStep = mobile ? 20 : 34;
-    const verticalStep = mobile ? 5 : 7;
-
-    cards.forEach((card, index) => {
-      const distance = index - position;
-      const absoluteDistance = Math.abs(distance);
-      const x = distance * horizontalStep;
-      const y = distance * verticalStep + Math.sin(distance * 0.72) * (mobile ? 1.8 : 3.2);
-      const scale = Math.max(mobile ? .72 : .68, 1 - absoluteDistance * (mobile ? .105 : .115));
-      const rotation = distance * (mobile ? 1.4 : 2.2);
-      const opacity = clamp(1.08 - absoluteDistance * .27);
-      card.style.opacity = opacity.toFixed(3);
-      card.style.transform = `translate3d(calc(-50% + ${x.toFixed(2)}vw), calc(-50% + ${y.toFixed(2)}vh), 0) scale(${scale.toFixed(3)}) rotate(${rotation.toFixed(2)}deg)`;
-      card.style.zIndex = String(cards.length - Math.round(absoluteDistance * 10));
-      card.inert = index !== selectedIndex;
-      card.setAttribute('aria-hidden', String(index !== selectedIndex));
+  const selectTestimonial = (selectedTab, moveFocus = false) => {
+    const index = tabs.indexOf(selectedTab);
+    if (index < 0) return;
+    const number = String(index + 1).padStart(2, '0');
+    tabs.forEach((tab, tabIndex) => {
+      const selected = tabIndex === index;
+      tab.classList.toggle('is-active', selected);
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
     });
 
-    if (selectedIndex !== activeIndex) {
-      activeIndex = selectedIndex;
-      if (countLabel) countLabel.textContent = `${String(selectedIndex + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
-      section.dataset.activeTestimonial = String(selectedIndex + 1);
-    }
-    if (progressBar) progressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
+    fields.name.textContent = selectedTab.dataset.name;
+    fields.number.textContent = number;
+    fields.category.textContent = `No. ${number} · ${selectedTab.dataset.category}`;
+    fields.quote.textContent = `“${selectedTab.dataset.quote}”`;
+    fields.cite.textContent = selectedTab.dataset.name;
+    fields.role.textContent = selectedTab.dataset.role;
+    fields.image.src = selectedTab.dataset.image;
+    fields.image.alt = `Sample portrait for ${selectedTab.dataset.name}`;
+    drawer.querySelector('[role="tabpanel"]')?.setAttribute('aria-labelledby', selectedTab.id);
+    drawer.dataset.activeTestimonial = String(index + 1);
+    if (moveFocus) selectedTab.focus();
   };
 
-  const scheduleUpdate = () => {
-    if (frame === null) frame = window.requestAnimationFrame(update);
-  };
-  window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', scheduleUpdate, { passive: true });
-  window.addEventListener('load', scheduleUpdate, { once: true });
-  scheduleUpdate();
+  tabs.forEach((tab) => tab.addEventListener('click', () => selectTestimonial(tab)));
+  carousel.addEventListener('keydown', (event) => {
+    const currentIndex = tabs.indexOf(document.activeElement);
+    if (currentIndex < 0) return;
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    selectTestimonial(tabs[nextIndex], true);
+  });
 };
 
-initTestimonialScrollMotion();
+initTestimonialDrawer();
 
 const journalGrids = [
   { element: document.querySelector('.journal-grid'), prefix: './journal/' },
