@@ -3417,3 +3417,188 @@ body.service-detail-page .service-detail-cta[hidden], body.service-detail-page .
   body.service-detail-page .service-detail-cta h2 { font-size: clamp(40px, 11vw, 58px); }
   body.service-detail-page .service-detail-cta .project-detail-button-primary { font-size: 11px; }
 }
+
+/* Services use the active site theme for every surface, label, divider, and control. */
+body.services-page,
+body.service-detail-page {
+  --service-page-bg: #f7f4ee;
+  --service-text: #192b3e;
+  --service-muted: #81796f;
+  --service-border: rgba(25, 43, 62, .2);
+  --service-panel: #e9e5dd;
+  --service-media-surface: #e8e4dc;
+  --service-button-bg: #192b3e;
+  --service-button-text: #f7f4ee;
+  --service-hover-bg: #192b3e;
+  --service-hover-text: #f7f4ee;
+  background: var(--service-page-bg) !important;
+  color: var(--service-text) !important;
+  color-scheme: light;
+}
+body[data-theme="dark"].services-page,
+body[data-theme="dark"].service-detail-page {
+  --service-page-bg: #171716;
+  --service-text: #eee9e0;
+  --service-muted: #aaa198;
+  --service-border: rgba(238, 233, 224, .22);
+  --service-panel: #262522;
+  --service-media-surface: #302e2a;
+  --service-button-bg: #eee9e0;
+  --service-button-text: #171716;
+  --service-hover-bg: #eee9e0;
+  --service-hover-text: #171716;
+  color-scheme: dark;
+}
+body[data-theme="light"].services-page,
+body[data-theme="light"].service-detail-page { color-scheme: light; }
+body[data-theme].services-page,
+body[data-theme].service-detail-page {
+  background: var(--service-page-bg) !important;
+  color: var(--service-text) !important;
+}
+
+body.services-page main > section,
+body.service-detail-page main > section {
+  background-color: var(--service-page-bg) !important;
+  color: var(--service-text) !important;
+}
+body[data-theme].services-page main > section,
+body[data-theme].service-detail-page main > section {
+  background-color: var(--service-page-bg) !important;
+  color: var(--service-text) !important;
+}
+body.services-page main > section *:not(img):not(video),
+body.service-detail-page main > section *:not(img):not(video) {
+  border-color: var(--service-border) !important;
+  color: var(--service-text) !important;
+}
+body.service-detail-page .service-showcase-intro h2,
+body.service-detail-page .service-capabilities-heading > span,
+body.service-detail-page .service-related-heading > div > span,
+body.service-detail-page .service-related-meta > div > span,
+body.service-detail-page .service-showcase-feature-copy > span,
+body.service-detail-page .service-showcase-detail p,
+body.service-detail-page .service-showcase-feature-copy p,
+body.service-detail-page .service-related-meta p {
+  color: var(--service-muted) !important;
+}
+body.services-page .services-page-content,
+body.service-detail-page .service-showcase-intro,
+body.service-detail-page .service-showcase-details,
+body.service-detail-page .service-related-heading,
+body.service-detail-page .service-related-meta,
+body.service-detail-page .service-showcase-detail {
+  border-color: var(--service-border) !important;
+}
+body.service-detail-page .service-showcase-feature,
+body.service-detail-page .service-detail-cta {
+  background: var(--service-panel) !important;
+  border: 1px solid var(--service-border) !important;
+  color: var(--service-text) !important;
+}
+body.service-detail-page .service-showcase-visuals figure,
+body.service-detail-page .service-showcase-detail figure {
+  background: var(--service-media-surface) !important;
+}
+body.service-detail-page .service-detail-cta h2,
+body.service-detail-page .service-detail-cta > div > span {
+  color: var(--service-text) !important;
+}
+body.service-detail-page .project-detail-button-primary,
+body.service-detail-page .service-detail-cta .project-detail-button-primary {
+  background: var(--service-button-bg) !important;
+  border: 1px solid var(--service-button-bg) !important;
+  color: var(--service-button-text) !important;
+}
+body.service-detail-page .project-detail-button-link,
+body.service-detail-page .service-showcase-feature-copy a,
+body.service-detail-page .service-showcase-link,
+body.service-detail-page .service-related-heading > a {
+  color: var(--service-text) !important;
+}
+body.service-detail-page .service-website-card-button,
+body.service-detail-page .service-related-view,
+body.services-page .services-page-content .service-image::before {
+  background: var(--service-hover-bg) !important;
+  color: var(--service-hover-text) !important;
+}
+body.service-detail-page .service-related-tag {
+  background: color-mix(in srgb, var(--service-page-bg) 88%, transparent) !important;
+  border: 1px solid var(--service-border) !important;
+  color: var(--service-text) !important;
+}
+body.services-page .service-item,
+body.services-page .service-name,
+body.services-page .service-action,
+body.service-detail-page .service-related-card,
+body.service-detail-page .service-related-meta h3 {
+  color: var(--service-text) !important;
+}
+body.services-page .service-item:hover .service-row,
+body.services-page .service-item.is-hovered .service-row {
+  border-color: var(--service-border) !important;
+}
+body.service-detail-page :focus-visible,
+body.services-page :focus-visible {
+  outline-color: var(--service-text);
+}
+
+/* The global theme canvas also targets every project-detail descendant; give the
+   Services pages an equally specific final pass so controls and muted copy retain contrast. */
+body[data-theme].services-page main > section *:not(img):not(video),
+body[data-theme].service-detail-page main > section *:not(img):not(video) {
+  border-color: var(--service-border) !important;
+  color: var(--service-text) !important;
+}
+body[data-theme].service-detail-page main > section .service-showcase-intro h2:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-capabilities-heading > span:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-showcase-detail p:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-showcase-feature-copy > span:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-showcase-feature-copy p:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-related-heading > div > span:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-related-meta > div > span:not(img):not(video),
+body[data-theme].service-detail-page main > section .service-related-meta p:not(img):not(video) {
+  color: var(--service-muted) !important;
+}
+body[data-theme].service-detail-page main > section .project-detail-actions .project-detail-button-primary,
+body[data-theme].service-detail-page main > section .service-detail-cta .project-detail-button-primary,
+body[data-theme].service-detail-page main > section .project-detail-actions .project-detail-button-primary *,
+body[data-theme].service-detail-page main > section .service-detail-cta .project-detail-button-primary * {
+  color: var(--service-button-text) !important;
+}
+body[data-theme].service-detail-page main > section .project-detail-actions .project-detail-button-primary,
+body[data-theme].service-detail-page main > section .service-detail-cta .project-detail-button-primary {
+  background-color: var(--service-button-bg) !important;
+  border-color: var(--service-button-bg) !important;
+  color: var(--service-button-text) !important;
+}
+body[data-theme].service-detail-page main > section .service-detail-cta,
+body[data-theme].service-detail-page main > section .service-showcase-feature {
+  background-color: var(--service-panel) !important;
+  border-color: var(--service-border) !important;
+}
+body[data-theme].service-detail-page main > section.service-detail-cta {
+  background-color: var(--service-panel) !important;
+  border-color: var(--service-border) !important;
+  color: var(--service-text) !important;
+}
+body[data-theme].service-detail-page main > section.service-detail-cta .project-detail-button-primary,
+body[data-theme].service-detail-page main > section.service-detail-cta .project-detail-button-primary * {
+  background-color: var(--service-button-bg) !important;
+  border-color: var(--service-button-bg) !important;
+  color: var(--service-button-text) !important;
+}
+body[data-theme].service-detail-page main > section .service-showcase-visuals figure,
+body[data-theme].service-detail-page main > section .service-showcase-detail figure {
+  background-color: var(--service-media-surface) !important;
+}
+body[data-theme].service-detail-page main > section .service-related-view,
+body[data-theme].service-detail-page main > section .service-website-card-button,
+body[data-theme].services-page main > section .service-image::before {
+  background-color: var(--service-hover-bg) !important;
+  color: var(--service-hover-text) !important;
+}
+body[data-theme].service-detail-page main > section .service-related-tag {
+  background-color: var(--service-panel) !important;
+  color: var(--service-text) !important;
+}
