@@ -3325,3 +3325,95 @@ body[data-theme="dark"] .home-faq-section .faq-item {
 @media (prefers-reduced-motion: reduce) {
   .testimonial-ticket { transition: none; }
 }
+
+/* Service details share the project-detail system while keeping service content distinct. */
+body.project-detail-page.service-detail-page { background: #f7f4ee !important; color: #192b3e !important; }
+body.project-detail-page.service-detail-page main > section { color: #192b3e; }
+body.service-detail-page .service-showcase-card { background: transparent; border: 0; border-radius: 0; display: block; margin: 0 auto; max-width: 1286px; overflow: visible; padding: 0 0 150px; width: calc(100% - 56px); }
+body.service-detail-page .service-showcase-intro { border-top: 1px solid rgba(25,43,62,.2); display: grid; gap: 28px 32px; grid-template-columns: 1fr 2fr; padding-top: 34px; }
+body.service-detail-page .service-showcase-intro h2 { color: #192b3e; font-size: 14px; font-weight: 500; letter-spacing: 0; line-height: 1.2; margin: 0; }
+body.service-detail-page .service-showcase-intro > p { color: #192b3e; font-size: clamp(30px, 3.35vw, 46px); font-weight: 300; letter-spacing: -.045em; line-height: 1.18; margin: 0; max-width: 880px; }
+body.service-detail-page .service-showcase-visuals { gap: 12px; grid-template-columns: minmax(0, 1.4fr) minmax(0, .6fr); margin-top: 64px; min-width: 0; width: 100%; }
+body.service-detail-page .service-showcase-visuals figure, body.service-detail-page .service-showcase-mini-grid { min-width: 0; width: 100%; }
+body.service-detail-page .service-showcase-visuals figure, body.service-detail-page .service-showcase-detail figure { background: #e8e4dc; border-radius: 7px; }
+body.service-detail-page .service-showcase-phone { min-height: 0; aspect-ratio: 1.55 / 1; }
+body.service-detail-page .service-showcase-mini-grid { gap: 12px; }
+body.service-detail-page .service-showcase-details { border-top: 1px solid rgba(25,43,62,.2); display: block; margin-top: 112px; padding-top: 28px; }
+body.service-detail-page .service-capabilities-heading { align-items: start; display: grid; gap: 32px; grid-template-columns: 1fr 2fr; margin-bottom: 28px; }
+body.service-detail-page .service-capabilities-heading > span { color: #8c7a68; font-size: 11px; letter-spacing: .08em; }
+body.service-detail-page .service-capabilities-heading h2 { color: #192b3e; font-size: 24px; font-weight: 400; letter-spacing: -.045em; margin: 0; }
+body.service-detail-page .service-capabilities-list { display: grid; gap: 0; grid-template-columns: 1fr 1fr; }
+body.service-detail-page .service-showcase-detail { align-items: start; border-bottom: 1px solid rgba(25,43,62,.2); gap: 20px; grid-template-columns: 112px 1fr; min-height: 120px; padding: 20px 20px 20px 0; }
+body.service-detail-page .service-showcase-detail.is-copy-only { grid-template-columns: 1fr; }
+body.service-detail-page .service-showcase-detail:nth-of-type(even) { padding-left: 20px; }
+body.service-detail-page .service-showcase-detail figure { aspect-ratio: 1.25 / 1; }
+body.service-detail-page .service-showcase-detail h3 { color: #192b3e; font-size: 15px; font-weight: 500; letter-spacing: -.025em; margin: 2px 0 9px; }
+body.service-detail-page .service-showcase-detail p { color: #756e66; font-size: 13px; line-height: 1.55; margin: 0; max-width: 340px; }
+body.service-detail-page .service-showcase-feature { background: #e9e5dd; border-radius: 7px; gap: 40px; grid-template-columns: 1.15fr .85fr; margin-top: 112px; padding: 18px; }
+body.service-detail-page .service-showcase-feature.is-copy-only { grid-template-columns: 1fr; }
+body.service-detail-page .service-showcase-feature figure { aspect-ratio: 1.35 / 1; }
+body.service-detail-page .service-showcase-feature-copy { padding: 24px; }
+body.service-detail-page .service-showcase-feature-copy > span { color: #8c7a68; font-size: 11px; letter-spacing: .1em; }
+body.service-detail-page .service-showcase-feature-copy h3 { color: #192b3e; font-size: clamp(25px, 3vw, 38px); font-weight: 400; letter-spacing: -.06em; line-height: 1; margin: 15px 0; }
+body.service-detail-page .service-showcase-feature-copy p { color: #756e66; font-size: 14px; line-height: 1.6; max-width: 430px; }
+body.service-detail-page .service-showcase-feature-copy a { color: #192b3e; font-size: 11px; letter-spacing: .02em; margin-top: 24px; }
+body.service-detail-page .service-website-card { aspect-ratio: 2.2 / 1; border-radius: 7px; margin-top: 14px; }
+body.service-detail-page .service-related-section { padding-bottom: 118px; width: calc(100% - 56px); }
+body.service-detail-page .service-related-heading { border-top: 1px solid rgba(25,43,62,.2); margin-bottom: 56px; padding-top: 27px; }
+body.service-detail-page .service-related-heading > div > span, body.service-detail-page .service-related-meta > div > span { color: #8c7a68; }
+body.service-detail-page .service-related-heading h2 { color: #192b3e; font-weight: 400; }
+body.service-detail-page .service-related-heading > a { color: #192b3e; }
+body.service-detail-page .service-related-tag { backdrop-filter: blur(8px); }
+body.service-detail-page .service-related-meta h3 { color: #192b3e; }
+body.service-detail-page .service-related-meta p { color: #756e66; line-height: 1.5; }
+body.service-detail-page [hidden] { display: none !important; }
+body.service-detail-page .service-detail-cta { align-items: end; background: #192b3e; border-radius: 8px; color: #f7f4ee; display: flex; justify-content: space-between; margin: 0 auto 128px; max-width: 1286px; min-height: 300px; padding: 44px; width: calc(100% - 56px); }
+body.service-detail-page .service-detail-cta > div > span { color: #c8b9a8; font-size: 11px; letter-spacing: .1em; }
+body.service-detail-page .service-detail-cta h2 { color: #f7f4ee; font-size: clamp(42px, 6vw, 78px); font-weight: 400; letter-spacing: -.085em; line-height: .9; margin: 22px 0 0; }
+body.service-detail-page .service-detail-cta .project-detail-button-primary { background: #f7f4ee; color: #192b3e; }
+body.service-detail-page .service-detail-cta[hidden], body.service-detail-page .service-showcase-card[hidden], body.service-detail-page .service-showcase-intro[hidden], body.service-detail-page .service-showcase-detail[hidden], body.service-detail-page .service-showcase-feature[hidden], body.service-detail-page .service-website-card[hidden], body.service-detail-page .service-showcase-visuals figure[hidden], body.service-detail-page .service-related-section[hidden] { display: none; }
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  body.service-detail-page .service-showcase-card, body.service-detail-page .service-related-section, body.service-detail-page .service-detail-cta { width: calc(100% - 44px); }
+  body.service-detail-page .service-showcase-details { margin-top: 84px; }
+  body.service-detail-page .service-showcase-feature { gap: 20px; }
+  body.service-detail-page .service-showcase-feature-copy { padding: 16px; }
+  body.service-detail-page .service-detail-cta { min-height: 260px; padding: 34px; }
+}
+
+@media (max-width: 760px) {
+  body.service-detail-page .project-detail-meta { box-sizing: border-box; flex: none; max-width: 100%; width: 100% !important; }
+  body.service-detail-page .project-detail-meta > div { box-sizing: border-box; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
+  body.service-detail-page .project-detail-meta dt, body.service-detail-page .project-detail-meta dd { min-width: 0; overflow-wrap: anywhere; }
+  body.service-detail-page .project-detail-meta dd { max-width: 100%; text-align: right; }
+  body.service-detail-page .project-detail-media { max-width: 100%; width: calc(100% - 36px) !important; }
+  body.service-detail-page .project-detail-lead-image { box-sizing: border-box; max-width: 100%; width: 100%; }
+  body.service-detail-page .service-showcase-card { padding-bottom: 90px; width: calc(100% - 36px); }
+  body.service-detail-page .service-showcase-intro { display: block; padding-top: 24px; }
+  body.service-detail-page .service-showcase-intro h2 { font-size: 12px; }
+  body.service-detail-page .service-showcase-intro > p { font-size: clamp(29px, 8vw, 38px); margin-top: 24px; }
+  body.service-detail-page .service-showcase-visuals { gap: 7px; grid-template-columns: minmax(0, 1fr) minmax(0, .72fr); margin-top: 46px; }
+  body.service-detail-page .service-showcase-phone { aspect-ratio: .88 / 1; }
+  body.service-detail-page .service-showcase-mini-grid { gap: 7px; }
+  body.service-detail-page .service-showcase-details { margin-top: 66px; padding-top: 22px; }
+  body.service-detail-page .service-capabilities-heading { display: block; margin-bottom: 14px; }
+  body.service-detail-page .service-capabilities-heading h2 { font-size: 22px; margin-top: 14px; }
+  body.service-detail-page .service-capabilities-list { display: block; }
+  body.service-detail-page .service-showcase-detail, body.service-detail-page .service-showcase-detail:nth-of-type(even) { gap: 14px; grid-template-columns: 82px 1fr; min-height: 104px; padding: 16px 0; }
+  body.service-detail-page .service-showcase-detail h3 { font-size: 13px; margin-bottom: 6px; }
+  body.service-detail-page .service-showcase-detail p { font-size: 12px; }
+  body.service-detail-page .service-showcase-feature { display: block; margin-top: 68px; padding: 9px; }
+  body.service-detail-page .service-showcase-feature figure { aspect-ratio: 1.15 / 1; }
+  body.service-detail-page .service-showcase-feature-copy { padding: 22px 12px 14px; }
+  body.service-detail-page .service-showcase-feature-copy h3 { font-size: 30px; }
+  body.service-detail-page .service-showcase-feature-copy p { font-size: 13px; }
+  body.service-detail-page .service-website-card { aspect-ratio: 1.15 / 1; }
+  body.service-detail-page .service-related-section { padding-bottom: 80px; width: calc(100% - 36px); }
+  body.service-detail-page .service-related-heading { margin-bottom: 38px; }
+  body.service-detail-page .service-related-grid { display: grid; gap: 34px; grid-template-columns: 1fr; }
+  body.service-detail-page .service-related-card + .service-related-card { margin-top: 0; }
+  body.service-detail-page .service-related-media { aspect-ratio: 1.25 / 1; }
+  body.service-detail-page .service-detail-cta { align-items: flex-start; border-radius: 6px; display: flex; flex-direction: column; gap: 38px; margin-bottom: 88px; min-height: 0; padding: 28px 22px; width: calc(100% - 36px); }
+  body.service-detail-page .service-detail-cta h2 { font-size: clamp(40px, 11vw, 58px); }
+  body.service-detail-page .service-detail-cta .project-detail-button-primary { font-size: 11px; }
+}

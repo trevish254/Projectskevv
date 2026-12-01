@@ -1241,16 +1241,49 @@ document.querySelectorAll('.menu-grid-section').forEach((section) => {
 });
 
 const serviceListing = document.querySelector('.services-page .services-list');
+const serviceDetailHref = (slug) => `/services/branding/?slug=${encodeURIComponent(slug || '')}`;
 if (serviceListing) {
+  const createServiceListingCard = (service) => {
+    const title = service.title || 'Untitled service';
+    const slug = service.slug || service.id;
+    const link = document.createElement('a');
+    link.className = 'service-item';
+    link.dataset.serviceSlug = slug;
+    link.href = serviceDetailHref(slug);
+    link.setAttribute('aria-label', `Explore ${title}`);
+    const row = document.createElement('div');
+    row.className = 'service-row';
+    const info = document.createElement('div');
+    info.className = 'service-info';
+    const media = document.createElement('div');
+    media.className = 'service-image';
+    const image = document.createElement('img');
+    image.src = service.image || '';
+    image.alt = title;
+    media.appendChild(image);
+    const name = document.createElement('span');
+    name.className = 'service-name';
+    name.textContent = title;
+    info.append(media, name);
+    const action = document.createElement('div');
+    action.className = 'service-action';
+    action.innerHTML = '<span>EXPLORE SERVICE</span><span class="arrow-icon" aria-hidden="true">→</span>';
+    row.append(info, action);
+    link.appendChild(row);
+    return link;
+  };
   const renderServiceListing = async () => {
     try {
-      const services = await window.projectskevvDb.from('service_posts').select('id,title,slug,image,status,published_at,created_at', 'status=eq.published&order=published_at.desc.nullslast,created_at.desc');
-      const servicesBySlug = new Map(services.map((service) => [service.slug, service]));
-      serviceListing.querySelectorAll('.service-item[data-service-slug]').forEach((link) => {
-        const service = servicesBySlug.get(link.dataset.serviceSlug);
-        const image = link.querySelector('.service-image img');
-        if (service?.image && image) image.src = service.image;
-      });
+      const services = await window.projectskevvDb.from('service_posts').select('id,title,slug,description,scope,timeline,image,status,published_at,created_at', 'status=eq.published&order=published_at.desc.nullslast,created_at.desc');
+      if (services.length) {
+        serviceListing.replaceChildren(...services.map(createServiceListingCard));
+        const count = document.querySelector('.services-page-title-row > span');
+        if (count) count.textContent = `(${services.length})`;
+      } else {
+        serviceListing.querySelectorAll('.service-item[data-service-slug]').forEach((link) => {
+          link.href = serviceDetailHref(link.dataset.serviceSlug);
+        });
+      }
       revealDbContent(serviceListing);
     } catch (error) { revealDbContent(serviceListing); console.error(error); }
   };
@@ -1392,14 +1425,83 @@ if (isPublicServiceDetail) {
       setText('.service-showcase-feature h3', service.feature_title);
       setText('.service-showcase-feature p', service.feature_text);
       const setImage = (selectorOrElement, source, alt) => { const image = typeof selectorOrElement === 'string' ? document.querySelector(selectorOrElement) : selectorOrElement; if (image && source) { image.src = source; image.alt = alt || ''; } };
+      const setSectionVisibility = (selector, visible) => {
+        const element = document.querySelector(selector);
+        if (element) element.hidden = !visible;
+      };
       setImage('.project-detail-lead-image img', service.image, service.title);
-      const showcaseImages = [...document.querySelectorAll('.service-showcase-visuals img')];
-      (Array.isArray(service.application_visuals) ? service.application_visuals : []).slice(0, 3).forEach((source, index) => setImage(showcaseImages[index], source, service.title));
+      setSectionVisibility('.project-detail-media', Boolean(service.image));
+      const metaRows = [...document.querySelectorAll('.project-detail-meta > div')];
+      [service.scope, service.timeline].forEach((value, index) => { if (metaRows[index]) metaRows[index].hidden = !value; });
+      setSectionVisibility('.project-detail-meta', Boolean(service.scope || service.timeline));
       setImage('.service-showcase-detail:nth-of-type(1) figure img', service.detail1_image, service.detail1_title);
       setImage('.service-showcase-detail:nth-of-type(2) figure img', service.detail2_image, service.detail2_title);
       setImage('.service-showcase-detail:nth-of-type(3) figure img', service.detail3_image, service.detail3_title);
+      [['detail1', 1], ['detail2', 2], ['detail3', 3]].forEach(([key, index]) => {
+        const item = document.querySelector(`.service-showcase-detail:nth-of-type(${index})`);
+        if (item) {
+          const figure = item.querySelector('figure');
+          if (figure) figure.hidden = !service[`${key}_image`];
+          item.classList.toggle('is-copy-only', !service[`${key}_image`]);
+        }
+      });
       setImage('.service-showcase-feature figure img', service.feature_image, service.feature_title);
+      const featureFigure = document.querySelector('.service-showcase-feature figure');
+      if (featureFigure) featureFigure.hidden = !service.feature_image;
+      document.querySelector('.service-showcase-feature')?.classList.toggle('is-copy-only', !service.feature_image);
       setImage('.service-website-card img', service.website_image, service.title);
+
+      setSectionVisibility('.service-showcase-intro', Boolean(service.application_title || service.application_description || service.application_visuals?.length));
+      const hasCapabilities = ['detail1', 'detail2', 'detail3'].some((key) => service[`${key}_title`] || service[`${key}_description`] || service[`${key}_image`]);
+      setSectionVisibility('.service-capabilities-heading', hasCapabilities);
+      setSectionVisibility('.service-capabilities-list', hasCapabilities);
+      setSectionVisibility('.service-showcase-feature', Boolean(service.feature_title || service.feature_text || service.feature_image));
+      setSectionVisibility('.service-website-card', Boolean(service.website_image));
+      setSectionVisibility('.service-showcase-card', Boolean(service.application_title || service.application_description || service.application_visuals?.length || hasCapabilities || service.feature_title || service.feature_text || service.feature_image || service.website_image));
+      const showcaseImages = [...document.querySelectorAll('.service-showcase-visuals figure')];
+      (Array.isArray(service.application_visuals) ? service.application_visuals : []).slice(0, 3).forEach((source, index) => {
+        if (source) setImage(showcaseImages[index]?.querySelector('img'), source, service.title);
+        if (showcaseImages[index]) showcaseImages[index].hidden = !source;
+      });
+
+      const relatedGrid = document.querySelector('.service-related-grid');
+      if (relatedGrid) {
+        const relatedServices = await window.projectskevvDb.from('service_posts').select('id,title,slug,description,scope,timeline,image,status,published_at,created_at', `status=eq.published&slug=neq.${encodeURIComponent(service.slug)}&order=published_at.desc.nullslast,created_at.desc`);
+        relatedGrid.replaceChildren(...relatedServices.slice(0, 2).map((related) => {
+          const card = document.createElement('a');
+          card.className = 'service-related-card';
+          card.href = serviceDetailHref(related.slug || related.id);
+          const media = document.createElement('div');
+          media.className = 'service-related-media';
+          const image = document.createElement('img');
+          image.src = related.image || '';
+          image.alt = related.title || '';
+          const view = document.createElement('span');
+          view.className = 'service-related-view';
+          view.textContent = 'VIEW SERVICE';
+          const tag = document.createElement('span');
+          tag.className = 'service-related-tag';
+          tag.textContent = related.scope || 'CREATIVE SERVICE';
+          media.append(image, view, tag);
+          const meta = document.createElement('div');
+          meta.className = 'service-related-meta';
+          const copy = document.createElement('div');
+          const timeline = document.createElement('span');
+          timeline.textContent = related.timeline || '';
+          const title = document.createElement('h3');
+          title.textContent = (related.title || 'Untitled service').toUpperCase();
+          const description = document.createElement('p');
+          description.textContent = related.description || '';
+          copy.append(timeline, title, description);
+          const arrow = document.createElement('span');
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.textContent = '↗';
+          meta.append(copy, arrow);
+          card.append(media, meta);
+          return card;
+        }));
+        setSectionVisibility('.service-related-section', relatedGrid.childElementCount > 0);
+      }
       revealDbContent(document.querySelector('.service-detail-page main'));
     } catch (error) { document.querySelector('main').innerHTML = '<section class="project-empty-state"><p>Service unavailable right now.</p></section>'; revealDbContent(document.querySelector('.service-detail-page main')); console.error(error); }
   };
