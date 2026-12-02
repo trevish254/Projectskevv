@@ -88,15 +88,25 @@ const saveCmsRecord = async (table, record) => {
 
 const fetchCmsRows = async (table, select, order = 'created_at.desc') => {
   const query = new URLSearchParams({ select, order });
-  const response = await fetch(`${adminSupabaseUrl}/rest/v1/${table}?${query}`, {
-    headers: {
-      apikey: adminSupabasePublishableKey,
-      Authorization: `Bearer ${adminSupabasePublishableKey}`,
-      Accept: 'application/json'
-    }
-  });
-  if (!response.ok) throw new Error(await response.text());
-  return response.json();
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${adminSupabaseUrl}/rest/v1/${table}?${query}`, {
+      signal: controller.signal,
+      headers: {
+        apikey: adminSupabasePublishableKey,
+        Authorization: `Bearer ${adminSupabasePublishableKey}`,
+        Accept: 'application/json'
+      }
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return await response.json();
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error(`Database request for ${table} timed out. Retry the request.`);
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 };
 
 
@@ -1215,8 +1225,8 @@ if (page.label === 'Services') {
   newServiceButton.addEventListener('click', () => { draftService = { id: '', title: 'New service', status: 'Draft', slug: '', description: '', scope: '', timeline: '', image: '', applicationTitle: 'BRAND APPLICATION', applicationDescription: '', applicationVisuals: [], detail1Title: '', detail1Description: '', detail1Image: '', detail2Title: '', detail2Description: '', detail2Image: '', detail3Title: '', detail3Description: '', detail3Image: '', featureTitle: '', featureText: '', featureImage: '', websiteImage: '' }; renderServiceOptions(); renderServiceForm(); });
   window.addEventListener('message', (event) => { if (event.source !== serviceFrame.contentWindow || event.data?.source !== 'projectskevv-cms-service') return; const service = currentService(); if (!service) return; if (event.data.type === 'field-change' && event.data.field) { service[event.data.field] = event.data.value; const input = serviceManager.querySelector(`[data-service-field="${event.data.field}"]`); if (input) input.value = event.data.value; } });
   renderServiceOptions();
-  renderServiceForm();
   loadServices();
+  renderServiceForm();
 }
 
 if (page.label === 'Journal') {
