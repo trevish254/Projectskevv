@@ -86,6 +86,19 @@ const saveCmsRecord = async (table, record) => {
   if (!response.ok) throw new Error(await readSupabaseError(response));
 };
 
+const fetchCmsRows = async (table, select, order = 'created_at.desc') => {
+  const query = new URLSearchParams({ select, order });
+  const response = await fetch(`${adminSupabaseUrl}/rest/v1/${table}?${query}`, {
+    headers: {
+      apikey: adminSupabasePublishableKey,
+      Authorization: `Bearer ${adminSupabasePublishableKey}`,
+      Accept: 'application/json'
+    }
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json();
+};
+
 
 const cmsMediaBucket = 'projectskevv-media';
 const cmsAllowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
@@ -463,9 +476,7 @@ if (page.label === 'Projects') {
 
   const loadProjects = async () => {
     try {
-      const response = await fetch(`${adminSupabaseUrl}/rest/v1/project_posts?select=id,title,slug,status,description,body_text,key_insights,overview_image_url,design_challenge,notable_achievements,cover_image_url,tag,duration,client,website_url,gallery_urls,video_url,video_poster_url&order=created_at.desc`, { headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${adminSupabasePublishableKey}`, Accept: 'application/json' } });
-      if (!response.ok) throw new Error(await response.text());
-      const rows = await response.json();
+      const rows = await fetchCmsRows('project_posts', 'id,title,slug,status,description,body_text,key_insights,overview_image_url,design_challenge,notable_achievements,cover_image_url,tag,duration,client,website_url,gallery_urls,video_url,video_poster_url');
       projects.splice(0, projects.length, ...rows.map((row) => ({ id: row.id, title: row.title || '', status: row.status === 'published' ? 'Live' : row.status === 'archived' ? 'Archived' : 'Draft', slug: row.slug || '', description: row.description || '', text: row.body_text || '', keyInsights: Array.isArray(row.key_insights) ? row.key_insights : [], overviewImage: row.overview_image_url || '', designChallenge: row.design_challenge && typeof row.design_challenge === 'object' ? row.design_challenge : {}, notableAchievements: row.notable_achievements && typeof row.notable_achievements === 'object' ? row.notable_achievements : {}, image: row.cover_image_url || '', tag: row.tag || '', duration: row.duration || '', client: row.client || '', website: row.website_url || '', gallery: Array.isArray(row.gallery_urls) ? row.gallery_urls : [], useVideo: Boolean(row.video_url), videoPoster: row.video_poster_url || '', videoFile: row.video_url || '' })));
       activeProjectId = projects[0]?.id || null;
       renderProjectOptions();
@@ -953,17 +964,37 @@ if (page.label === 'Services') {
   const services = storedServices.length ? storedServices : seedServices;
   let activeServiceId = services[0]?.id || null;
   let draftService = null;
+  let servicesLoading = true;
+  let serviceLoadError = '';
 
   const loadServices = async () => {
+    servicesLoading = true;
+    serviceLoadError = '';
+    renderServiceOptions();
     try {
-      const response = await fetch(`${adminSupabaseUrl}/rest/v1/service_posts?select=id,title,slug,status,description,scope,timeline,image,application_title,application_description,application_visuals,detail1_title,detail1_description,detail1_image,detail2_title,detail2_description,detail2_image,detail3_title,detail3_description,detail3_image,feature_title,feature_text,feature_image,website_image&order=created_at.desc`, { headers: { apikey: adminSupabasePublishableKey, Authorization: `Bearer ${adminSupabasePublishableKey}`, Accept: 'application/json' } });
-      if (!response.ok) throw new Error(await response.text());
-      const rows = await response.json();
+      const rows = await fetchCmsRows('service_posts', '*');
       services.splice(0, services.length, ...rows.map((row) => ({ id: row.id, title: row.title || '', status: row.status === 'published' ? 'Live' : row.status === 'archived' ? 'Archived' : 'Draft', slug: row.slug || '', description: row.description || '', scope: row.scope || '', timeline: row.timeline || '', image: row.image || '', applicationTitle: row.application_title || '', applicationDescription: row.application_description || '', applicationVisuals: Array.isArray(row.application_visuals) ? row.application_visuals : [], detail1Title: row.detail1_title || '', detail1Description: row.detail1_description || '', detail1Image: row.detail1_image || '', detail2Title: row.detail2_title || '', detail2Description: row.detail2_description || '', detail2Image: row.detail2_image || '', detail3Title: row.detail3_title || '', detail3Description: row.detail3_description || '', detail3Image: row.detail3_image || '', featureTitle: row.feature_title || '', featureText: row.feature_text || '', featureImage: row.feature_image || '', websiteImage: row.website_image || '' })));
+      servicesLoading = false;
       activeServiceId = services[0]?.id || null;
       renderServiceOptions();
       renderServiceForm();
-    } catch (error) { console.error('Unable to load Supabase services', error); }
+    } catch (error) {
+      servicesLoading = false;
+      serviceLoadError = error.message || 'Unknown database error';
+      renderServiceOptions();
+      renderServiceForm();
+      const notice = document.createElement('div');
+      notice.className = 'cms-service-load-error';
+      const message = document.createElement('span');
+      message.textContent = `Could not retrieve services from the database: ${serviceLoadError}`;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', loadServices);
+      notice.append(message, retry);
+      serviceManager.prepend(notice);
+      console.error('Unable to load Supabase services', error);
+    }
   };
 
   const currentService = () => draftService || services.find((service) => service.id === activeServiceId) || services[0];
@@ -1010,6 +1041,14 @@ if (page.label === 'Services') {
   };
   const renderServiceOptions = () => {
     serviceSelect.innerHTML = '';
+    serviceSelect.disabled = servicesLoading;
+    if (servicesLoading) {
+      const option = document.createElement('option'); option.value = ''; option.textContent = 'Loading services…'; serviceSelect.appendChild(option);
+      return;
+    }
+    if (serviceLoadError) {
+      const option = document.createElement('option'); option.value = ''; option.textContent = 'Database unavailable'; option.title = serviceLoadError; serviceSelect.appendChild(option);
+    }
     services.forEach((service) => { const option = document.createElement('option'); option.value = service.id; option.textContent = service.title || 'Untitled service'; serviceSelect.appendChild(option); });
     if (draftService) { const option = document.createElement('option'); option.value = '__new__'; option.textContent = 'New service'; serviceSelect.appendChild(option); serviceSelect.value = '__new__'; }
     else serviceSelect.value = activeServiceId;

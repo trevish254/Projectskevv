@@ -163,6 +163,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .cms-service-visual-previews > .cms-service-visual-empty { color: var(--admin-muted); font-size: 11px; padding: 8px 0; }
 .cms-service-visual-previews > .cms-image-upload-control { align-items: flex-start; }
 .cms-service-section .cms-project-image-preview { max-width: 100%; }
+.cms-service-load-error { align-items: center; background: #fff4f2; border: 1px solid #f3c8c2; border-radius: 6px; color: #8f261b; display: flex; flex-wrap: wrap; font-size: 12px; gap: 10px; margin: 18px 0 0; padding: 11px 12px; }
+.cms-service-load-error > span { flex: 1 1 280px; }
+.cms-service-load-error button { background: #fff; border: 1px solid #e6b3ac; border-radius: 4px; color: #8f261b; cursor: pointer; padding: 6px 10px; }
 .cms-journal-editor-toolbar { align-items: center; background: #f5f5f5; border: 1px solid #ddd; border-bottom: 0; border-radius: 7px 7px 0 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 7px; }
 .cms-journal-editor-toolbar button, .cms-journal-editor-toolbar select { background: #fff; border: 1px solid #ddd; border-radius: 4px; color: #444; cursor: pointer; min-height: 29px; padding: 4px 7px; }
 .cms-journal-editor-toolbar button:hover { border-color: #087ef5; color: #087ef5; }
