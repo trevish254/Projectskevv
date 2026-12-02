@@ -1,91 +1,168 @@
 const initSmoothScroll = () => {
-  const smoothScrollMedia = window.matchMedia('(min-width: 761px) and (hover: hover) and (pointer: fine)');
+  const finePointer = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let touching = false;
+  let paused = false;
+  let wheelListening = false;
+  let wheelFrame = null;
   let current = window.scrollY;
   let target = current;
-  let frame = null;
-  let lastTime = performance.now();
-  let paused = false;
+  let velocity = 0;
+  let lastFrameTime = 0;
+  if (typeof window.Lenis !== 'function') return;
 
-  const getLimit = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-  const clamp = (value) => Math.min(getLimit(), Math.max(0, value));
-  const render = (time) => {
-    if (paused || !smoothScrollMedia.matches) {
-      frame = null;
-      return;
-    }
-    const delta = Math.min(64, time - lastTime);
-    lastTime = time;
-    current += (target - current) * (1 - Math.exp(-delta / 320));
-
-    if (Math.abs(target - current) < 0.15) {
-      current = target;
-      frame = null;
-    } else {
-      frame = window.requestAnimationFrame(render);
-    }
-    window.scrollTo(0, current);
+  const canSmoothScroll = () => finePointer.matches && !reducedMotion.matches && !touching && !paused && document.visibilityState === 'visible';
+  const preventNativeScroll = (element) => {
+    if (!(element instanceof HTMLElement)) return false;
+    if (element.matches('input, textarea, select, [role="textbox"], [data-native-scroll]') || element.isContentEditable) return true;
+    if (element.closest('dialog[open]')) return true;
+    const overflowY = window.getComputedStyle(element).overflowY;
+    return /(auto|scroll|overlay)/.test(overflowY) && element.scrollHeight > element.clientHeight + 1;
   };
-  const start = () => {
-    if (frame !== null) return;
-    lastTime = performance.now();
-    frame = window.requestAnimationFrame(render);
-  };
-  const handleWheel = (event) => {
-    if (paused || event.ctrlKey) return;
-    event.preventDefault();
-    current = window.scrollY;
-    target = clamp(target + event.deltaY * 0.86);
-    start();
-  };
-  const syncToNativeScroll = () => {
-    if (frame !== null) window.cancelAnimationFrame(frame);
-    frame = null;
+  const lenis = new window.Lenis({
+    autoRaf: true,
+    smoothWheel: false,
+    syncTouch: false,
+    respectReducedMotion: true,
+    stopInertiaOnNavigate: true,
+    prevent: preventNativeScroll
+  });
+  const easeInOutCubic = (progress) => progress < 0.5
+    ? 4 * progress ** 3
+    : 1 - ((-2 * progress + 2) ** 3) / 2;
+  const stopWheelMotion = () => {
+    if (wheelFrame !== null) window.cancelAnimationFrame(wheelFrame);
+    wheelFrame = null;
     current = window.scrollY;
     target = current;
+    velocity = 0;
   };
-  const syncInputMode = () => {
-    if (smoothScrollMedia.matches) {
-      window.addEventListener('wheel', handleWheel, { passive: false });
+  const renderWheelMotion = (time) => {
+    if (!canSmoothScroll()) {
+      stopWheelMotion();
       return;
     }
-    window.removeEventListener('wheel', handleWheel);
-    syncToNativeScroll();
+
+    const delta = Math.min(0.032, Math.max(0, (time - lastFrameTime) / 1000));
+    lastFrameTime = time;
+    // A critically damped spring eases into the motion and settles at the target without overshooting.
+    const stiffness = 150;
+    const damping = 2 * Math.sqrt(stiffness);
+    const distance = target - current;
+    velocity += (distance * stiffness - velocity * damping) * delta;
+    current += velocity * delta;
+
+    if (Math.abs(target - current) < 0.5 && Math.abs(velocity) < 4) {
+      current = target;
+      velocity = 0;
+      wheelFrame = null;
+    } else {
+      wheelFrame = window.requestAnimationFrame(renderWheelMotion);
+    }
+    window.scrollTo({ top: current, behavior: 'instant' });
+  };
+  const isNativeWheelTarget = (event) => event.composedPath().some((element) => (
+    element instanceof HTMLElement &&
+    element !== document.body &&
+    element !== document.documentElement &&
+    preventNativeScroll(element)
+  ));
+  const handleWheel = (event) => {
+    if (!canSmoothScroll() || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.deltaY === 0 || isNativeWheelTarget(event)) return;
+
+    const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? 100 / 6
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+        ? window.innerHeight
+        : 1;
+    const movement = event.deltaY * multiplier;
+    if (!Number.isFinite(movement) || movement === 0) return;
+
+    event.preventDefault();
+    if (wheelFrame === null) {
+      current = window.scrollY;
+      target = current;
+      velocity = 0;
+      lastFrameTime = performance.now();
+    }
+    target = Math.max(0, Math.min(lenis.limit, target + movement));
+    if (wheelFrame === null) wheelFrame = window.requestAnimationFrame(renderWheelMotion);
+  };
+  const syncInputMode = () => {
+    const shouldListen = canSmoothScroll();
+    if (shouldListen && !wheelListening) {
+      window.addEventListener('wheel', handleWheel, { passive: false });
+      wheelListening = true;
+    } else if (!shouldListen && wheelListening) {
+      window.removeEventListener('wheel', handleWheel);
+      wheelListening = false;
+      stopWheelMotion();
+    }
+  };
+  const syncNativeScroll = () => {
+    if (wheelFrame !== null && Math.abs(window.scrollY - current) > 1.5) {
+      stopWheelMotion();
+    } else if (wheelFrame === null && !paused) {
+      current = window.scrollY;
+      target = current;
+      velocity = 0;
+    }
+  };
+  const readTop = (value) => {
+    if (typeof value === 'number') return Math.max(0, value);
+    try {
+      return document.querySelector(value) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  const handleTouchStart = () => {
+    touching = true;
+    syncInputMode();
+  };
+  const handleTouchEnd = () => {
+    touching = false;
+    syncInputMode();
   };
 
-  window.addEventListener('scroll', () => {
-    if (!paused && smoothScrollMedia.matches && frame === null) syncToNativeScroll();
-  }, { passive: true });
   window.addEventListener('resize', syncInputMode, { passive: true });
-  smoothScrollMedia.addEventListener?.('change', syncInputMode);
+  window.addEventListener('scroll', syncNativeScroll, { passive: true });
+  window.addEventListener('touchstart', handleTouchStart, { passive: true });
+  window.addEventListener('touchend', handleTouchEnd, { passive: true });
+  window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+  document.addEventListener('visibilitychange', syncInputMode);
+  finePointer.addEventListener?.('change', syncInputMode);
+  reducedMotion.addEventListener?.('change', syncInputMode);
+  window.addEventListener('pageshow', syncInputMode);
   syncInputMode();
 
   window.projectskevvLenis = {
     pause: () => {
       paused = true;
-      if (frame !== null) window.cancelAnimationFrame(frame);
-      frame = null;
-      syncToNativeScroll();
+      syncInputMode();
+      stopWheelMotion();
+      lenis.stop();
     },
     resume: (position = window.scrollY) => {
-      window.scrollTo({ top: Math.max(0, Number(position) || 0), behavior: 'auto' });
-      syncToNativeScroll();
+      lenis.start();
       paused = false;
+      syncInputMode();
+      lenis.scrollTo(Math.max(0, Number(position) || 0), { immediate: true });
     },
     scrollTo: (value) => {
       if (paused) return;
-      const top = typeof value === 'number' ? value : document.querySelector(value)?.offsetTop || 0;
-      if (!smoothScrollMedia.matches) {
-        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
-        syncToNativeScroll();
+      if (!canSmoothScroll()) {
+        lenis.scrollTo(readTop(value), { immediate: true });
         return;
       }
-      target = clamp(top);
-      start();
+      stopWheelMotion();
+      lenis.scrollTo(readTop(value), { duration: 0.72, easing: easeInOutCubic });
     }
   };
 };
 
 initSmoothScroll();
+
 const initMissionHorizontalScroll = () => {
   const section = document.querySelector('.mission-scroll');
   const stage = section?.querySelector('.mission-scroll-stage');
@@ -96,6 +173,7 @@ const initMissionHorizontalScroll = () => {
 
   let horizontalDistance = 0;
   let frame = null;
+  let sectionActive = !('IntersectionObserver' in window);
   const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
   const setActiveImage = (index) => {
     section.querySelectorAll('.mission-feature-image').forEach((media, mediaIndex) => media.classList.toggle('is-active', mediaIndex === index));
@@ -129,10 +207,17 @@ const initMissionHorizontalScroll = () => {
   };
 
   window.addEventListener('scroll', () => {
-    if (!isMobile()) schedulePositionUpdate();
+    if (sectionActive && !isMobile()) schedulePositionUpdate();
   }, { passive: true });
   window.addEventListener('resize', measure, { passive: true });
   window.addEventListener('load', measure, { once: true });
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      sectionActive = entries.some((entry) => entry.isIntersecting);
+      if (sectionActive) schedulePositionUpdate();
+    });
+    observer.observe(section);
+  }
   setActiveImage(0);
   measure();
 };
@@ -157,6 +242,7 @@ const initScrollMilestones = () => {
   const desktopY = [68.2, 28.4, 61.4, 13.6];
   let pathLength = 0;
   let frame = null;
+  let sectionActive = !('IntersectionObserver' in window);
   let mobile = window.matchMedia('(max-width: 760px)').matches;
 
   const setGeometry = () => {
@@ -236,10 +322,17 @@ const initScrollMilestones = () => {
   };
 
   const scheduleUpdate = () => {
-    if (!mobile && frame === null) frame = window.requestAnimationFrame(update);
+    if (sectionActive && !mobile && frame === null) frame = window.requestAnimationFrame(update);
   };
-  window.addEventListener('scroll', scheduleUpdate, { passive: true });
+  window.addEventListener('scroll', () => scheduleUpdate(), { passive: true });
   window.addEventListener('resize', setGeometry, { passive: true });
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      sectionActive = entries.some((entry) => entry.isIntersecting);
+      if (sectionActive) scheduleUpdate();
+    });
+    observer.observe(section);
+  }
   setGeometry();
 };
 
@@ -257,12 +350,12 @@ const initStickyWorkGrid = () => {
   const motionScale = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? .58 : 1;
 
   let frame = null;
+  let sectionActive = !('IntersectionObserver' in window);
   const clamp = (value) => Math.max(0, Math.min(1, value));
   const ease = (value) => value * value * (3 - 2 * value);
   const update = () => {
     frame = null;
     const bounds = section.getBoundingClientRect();
-    const viewportHeight = window.innerHeight;
     const scrollLength = Math.max(1, section.offsetHeight - pin.offsetHeight);
     // Progress follows the sticky element's actual travel, from its top pin
     // point to the point where the section releases it.
@@ -298,13 +391,21 @@ const initStickyWorkGrid = () => {
       link.style.transform = `translate3d(0, ${(1 - contentProgress) * 14}px, 0)`;
     }
   };
-  const scheduleUpdate = () => {
+  const scheduleUpdate = (force = false) => {
+    if (!force && !sectionActive) return;
     if (frame === null) frame = window.requestAnimationFrame(update);
   };
-  window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', scheduleUpdate, { passive: true });
-  window.addEventListener('load', scheduleUpdate, { once: true });
-  scheduleUpdate();
+  window.addEventListener('scroll', () => scheduleUpdate(), { passive: true });
+  window.addEventListener('resize', () => scheduleUpdate(true), { passive: true });
+  window.addEventListener('load', () => scheduleUpdate(true), { once: true });
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      sectionActive = entries.some((entry) => entry.isIntersecting);
+      if (sectionActive) scheduleUpdate(true);
+    });
+    observer.observe(section);
+  }
+  scheduleUpdate(true);
 };
 
 initStickyWorkGrid();
@@ -490,7 +591,6 @@ const loadHomepageMedia = async () => {
     if (settingsResult.status === 'fulfilled' && settingsResult.value[0]) applyHomepageSettings(settingsResult.value[0]);
     else if (settingsResult.status === 'rejected') console.error(settingsResult.reason);
   } catch (error) { console.error(error); }
-  finally { delete document.documentElement.dataset.homeHydrating; }
 };
 loadHomepageMedia();
 
@@ -512,8 +612,6 @@ const initMediaViewer = () => {
   const resumePageScroll = () => {
     const restore = () => {
       window.projectskevvLenis?.resume(returnScrollPosition);
-      // Native dialog close can apply its own scroll restoration after the
-      // close event, so reassert the saved position on the following frame.
       window.requestAnimationFrame(() => window.projectskevvLenis?.resume(returnScrollPosition));
     };
     window.setTimeout(restore, 0);
@@ -700,7 +798,7 @@ const loadHomepageSettings = async () => {
     if (rows[0]) applyHomepageSettings(rows[0]);
   } catch (error) { console.error(error); }
 };
-loadHomepageSettings();
+if (!isHomepage) loadHomepageSettings();
 
 const journalListing = document.querySelector('.journal-page #journal-articles');
 if (journalListing) {
@@ -710,10 +808,9 @@ if (journalListing) {
     const isVideo = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(cleanUrl);
     return isVideo
       ? `<div class="article-image"><video src="${cleanUrl}" autoplay muted loop playsinline aria-label="${title}"></video></div>`
-      : `<div class="article-image"><img src="${cleanUrl}" alt="${title}" /></div>`;
+      : `<div class="article-image"><img src="${cleanUrl}" alt="${title}" loading="lazy" decoding="async" /></div>`;
   };
   const renderJournalListing = async () => {
-    journalListing.innerHTML = '';
     try {
       const posts = await window.projectskevvDb.from('journal_posts').select('id,title,slug,description,cover_image_url,tag,minutes_read,status,published_at,created_at', 'status=eq.published&order=published_at.desc.nullslast,created_at.desc');
       journalListing.innerHTML = '';
@@ -750,7 +847,7 @@ if (projectListing) {
     const cleanUrl = String(url).trim();
     return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(cleanUrl)
       ? `<div class="project-card-media"><video src="${cleanUrl}" autoplay muted loop playsinline aria-label="${title}"></video><span></span></div>`
-      : `<div class="project-card-media"><img src="${cleanUrl}" alt="${title}" /><span></span></div>`;
+      : `<div class="project-card-media"><img src="${cleanUrl}" alt="${title}" loading="lazy" decoding="async" /><span></span></div>`;
   };
   const renderProjectListing = async () => {
     try {
@@ -789,12 +886,13 @@ if (homeProjectGrid) {
     media.src = url;
     media.alt = title;
     if (media.tagName === 'VIDEO') { media.autoplay = true; media.muted = true; media.loop = true; media.playsInline = true; }
+    else { media.loading = 'lazy'; media.decoding = 'async'; }
     return media;
   };
   const renderHomeProjects = async () => {
-    homeProjectGrid.innerHTML = '';
     try {
       const projects = await window.projectskevvDb.from('project_posts').select('id,title,slug,description,cover_image_url,tag,status,published_at,created_at', 'status=eq.published&order=published_at.desc.nullslast,created_at.desc');
+      homeProjectGrid.innerHTML = '';
       const count = document.querySelector('#projects .projects-title p');
       if (count) count.textContent = `(${projects.length})`;
       if (!projects.length) { homeProjectGrid.innerHTML = '<p class="project-empty-state">No projects published yet.</p>'; return; }
@@ -843,10 +941,17 @@ const initHomeProjectShowcase = () => {
   let frame = null;
   let cardCount = 0;
   let activeIndex = -1;
+  let sectionActive = !('IntersectionObserver' in window);
+  let cachedCards = null;
   let currentPreview = previewSlot;
   const clamp = (value) => Math.max(0, Math.min(1, value));
-  const getCards = () => [...slides.querySelectorAll(':scope > .project-card')]
-    .filter((card) => getComputedStyle(card).display !== 'none');
+  const getCards = () => {
+    if (cachedCards === null) {
+      cachedCards = [...slides.querySelectorAll(':scope > .project-card')]
+        .filter((card) => getComputedStyle(card).display !== 'none');
+    }
+    return cachedCards;
+  };
 
   const updateActiveCopy = (cards, index) => {
     const card = cards[index];
@@ -866,7 +971,8 @@ const initHomeProjectShowcase = () => {
       const video = document.createElement('video');
       video.muted = true;
       video.loop = true;
-      video.autoplay = true;
+      video.autoplay = false;
+      video.preload = 'none';
       video.playsInline = true;
       video.setAttribute('aria-hidden', 'true');
       currentPreview.replaceWith(video);
@@ -874,13 +980,16 @@ const initHomeProjectShowcase = () => {
     } else if (media?.tagName !== 'VIDEO' && currentPreview.tagName !== 'IMG') {
       const image = document.createElement('img');
       image.alt = '';
+      image.loading = 'lazy';
+      image.decoding = 'async';
       image.setAttribute('aria-hidden', 'true');
       currentPreview.replaceWith(image);
       currentPreview = image;
     }
-    if (source && currentPreview.src !== source) {
-      currentPreview.src = source;
-      if (currentPreview.tagName === 'VIDEO') currentPreview.play().catch(() => {});
+    if (source && currentPreview.src !== source) currentPreview.src = source;
+    if (currentPreview.tagName === 'VIDEO') {
+      if (sectionActive) currentPreview.play().catch(() => {});
+      else currentPreview.pause();
     }
     activeIndex = index;
   };
@@ -913,29 +1022,50 @@ const initHomeProjectShowcase = () => {
       const isCurrent = index === fromIndex;
       const isRevealing = index === toIndex && toIndex !== fromIndex;
       const visible = isCurrent || isRevealing;
-      card.style.opacity = visible ? '1' : '0';
-      card.style.zIndex = isRevealing ? '2' : isCurrent ? '1' : '0';
-      card.style.clipPath = isRevealing ? `circle(${revealRadius.toFixed(2)}% at 50% 50%)` : isCurrent ? 'circle(155% at 50% 50%)' : 'circle(0% at 50% 50%)';
-      card.inert = index !== selectedIndex;
-      card.setAttribute('aria-hidden', String(index !== selectedIndex));
+      const opacity = visible ? '1' : '0';
+      const zIndex = isRevealing ? '2' : isCurrent ? '1' : '0';
+      const clipPath = isRevealing ? `circle(${revealRadius.toFixed(2)}% at 50% 50%)` : isCurrent ? 'circle(155% at 50% 50%)' : 'circle(0% at 50% 50%)';
+      const inactive = index !== selectedIndex;
+      if (card.style.opacity !== opacity) card.style.opacity = opacity;
+      if (card.style.zIndex !== zIndex) card.style.zIndex = zIndex;
+      if (card.style.clipPath !== clipPath) card.style.clipPath = clipPath;
+      if (card.inert !== inactive) card.inert = inactive;
+      if (card.getAttribute('aria-hidden') !== String(inactive)) card.setAttribute('aria-hidden', String(inactive));
     });
 
     dial.style.setProperty('--home-project-progress', `${progress * 360}deg`);
     if (selectedIndex !== activeIndex) updateActiveCopy(cards, selectedIndex);
   };
 
-  const scheduleUpdate = () => {
+  const scheduleUpdate = (force = false) => {
+    if (!force && !sectionActive) return;
     if (frame === null) frame = window.requestAnimationFrame(update);
   };
-  const observer = new MutationObserver(scheduleUpdate);
+  const observer = new MutationObserver(() => {
+    cachedCards = null;
+    scheduleUpdate(true);
+  });
   observer.observe(slides, { childList: true });
   document.addEventListener('input', (event) => {
-    if (event.target.matches?.('[data-cms-project-range]')) scheduleUpdate();
+    if (event.target.matches?.('[data-cms-project-range]')) scheduleUpdate(true);
   });
-  window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', scheduleUpdate, { passive: true });
-  window.addEventListener('load', scheduleUpdate, { once: true });
-  scheduleUpdate();
+  window.addEventListener('scroll', () => scheduleUpdate(), { passive: true });
+  window.addEventListener('resize', () => {
+    cachedCards = null;
+    scheduleUpdate(true);
+  }, { passive: true });
+  window.addEventListener('load', () => scheduleUpdate(true), { once: true });
+  if ('IntersectionObserver' in window) {
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      sectionActive = entries.some((entry) => entry.isIntersecting);
+      if (sectionActive) {
+        scheduleUpdate(true);
+        if (activeIndex >= 0) updateActiveCopy(getCards(), activeIndex);
+      } else if (currentPreview.tagName === 'VIDEO') currentPreview.pause();
+    });
+    visibilityObserver.observe(section);
+  }
+  scheduleUpdate(true);
 };
 
 initHomeProjectShowcase();
@@ -1007,7 +1137,7 @@ if (journalGrids.length) {
     const cleanUrl = String(url).trim();
     return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(cleanUrl)
       ? `<div class="article-image"><video src="${cleanUrl}" autoplay muted loop playsinline aria-label="${title}"></video></div>`
-      : `<div class="article-image"><img src="${cleanUrl}" alt="${title}" /></div>`;
+      : `<div class="article-image"><img src="${cleanUrl}" alt="${title}" loading="lazy" decoding="async" /></div>`;
   };
   const renderDatabaseJournalCards = async (entry) => {
     try {
@@ -1114,6 +1244,7 @@ if (isPublicProjectDetail) {
         if (!media) { media = document.createElement(isVideo ? 'video' : 'img'); container.innerHTML = ''; container.appendChild(media); }
         media.src = cleanSource; media.alt = alt || '';
         if (isVideo) { media.autoplay = true; media.muted = true; media.loop = true; media.playsInline = true; media.controls = true; media.load(); }
+        else { media.loading = 'lazy'; media.decoding = 'async'; }
       };
       setMedia(document.querySelector('.project-detail-lead-image'), project.cover_image_url, project.title);
       const gallery = document.querySelector('.image-gallery');
@@ -1140,7 +1271,7 @@ if (isPublicProjectDetail) {
           card.href = `../beach-shoot/?slug=${encodeURIComponent(item.slug || item.id)}`;
           const media = /\.(mp4|webm|ogg|mov|m4v)(?:[?#].*)?$/i.test(String(item.cover_image_url || '').trim())
             ? `<div class="article-image"><video src="${item.cover_image_url}" autoplay muted loop playsinline aria-label="${item.title || ''}"></video></div>`
-            : `<div class="article-image"><img src="${item.cover_image_url || ''}" alt="${item.title || ''}" /></div>`;
+            : `<div class="article-image"><img src="${item.cover_image_url || ''}" alt="${item.title || ''}" loading="lazy" decoding="async" /></div>`;
           card.innerHTML = `${media}<div class="article-content"><span class="read-time">${item.duration || ''}</span><h3>${item.title || 'Untitled project'}</h3><span class="read-link">VIEW PROJECT <span aria-hidden="true">↗</span></span></div>`;
           relatedGrid.appendChild(card);
         });
@@ -1156,32 +1287,52 @@ const initMobileServiceStack = () => {
   if (!list) return;
 
   let frame = null;
+  let listActive = !('IntersectionObserver' in window);
+  let mobileStackApplied = false;
   const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
   const updateStack = () => {
     frame = null;
-    const cards = Array.from(list.querySelectorAll('.service-item'));
     if (!isMobile()) {
-      cards.forEach((card) => { card.style.removeProperty('--mobile-stack-offset'); });
+      if (mobileStackApplied) {
+        list.querySelectorAll('.service-item').forEach((card) => card.style.removeProperty('--mobile-stack-offset'));
+        mobileStackApplied = false;
+      }
       return;
     }
 
     const stickyTop = 82;
-    cards.forEach((card) => {
-      const cardTop = card.getBoundingClientRect().top + window.scrollY - (parseFloat(card.style.getPropertyValue('--mobile-stack-offset')) || 0);
-      const offset = Math.max(0, window.scrollY + stickyTop - cardTop);
-      card.style.setProperty('--mobile-stack-offset', `${offset}px`);
+    const scrollY = window.scrollY;
+    const cards = Array.from(list.querySelectorAll('.service-item'));
+    const offsets = cards.map((card) => {
+      const priorOffset = Number.parseFloat(card.style.getPropertyValue('--mobile-stack-offset')) || 0;
+      const cardTop = card.getBoundingClientRect().top + scrollY - priorOffset;
+      return Math.max(0, scrollY + stickyTop - cardTop);
     });
+    mobileStackApplied = true;
+    cards.forEach((card, index) => card.style.setProperty('--mobile-stack-offset', `${offsets[index]}px`));
   };
   const scheduleStackUpdate = () => {
+    if (!isMobile() || !listActive) return;
     if (frame === null) frame = window.requestAnimationFrame(updateStack);
   };
 
   window.addEventListener('scroll', scheduleStackUpdate, { passive: true });
-  window.addEventListener('resize', scheduleStackUpdate, { passive: true });
+  window.addEventListener('resize', () => {
+    if (!isMobile() && mobileStackApplied) updateStack();
+    else scheduleStackUpdate();
+  }, { passive: true });
   new MutationObserver(scheduleStackUpdate).observe(list, { childList: true });
   window.addEventListener('load', scheduleStackUpdate, { once: true });
   window.addEventListener('pageshow', scheduleStackUpdate);
-  scheduleStackUpdate();
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      listActive = entries.some((entry) => entry.isIntersecting);
+      if (listActive) scheduleStackUpdate();
+    });
+    observer.observe(list);
+  } else {
+    scheduleStackUpdate();
+  }
 };
 
 initMobileServiceStack();
@@ -1260,6 +1411,8 @@ if (serviceListing) {
     const image = document.createElement('img');
     image.src = service.image || '';
     image.alt = title;
+    image.loading = 'lazy';
+    image.decoding = 'async';
     media.appendChild(image);
     const name = document.createElement('span');
     name.className = 'service-name';
@@ -1304,6 +1457,8 @@ if (homeServicesList) {
     } else {
       media.src = url || '';
       media.alt = title;
+      media.loading = 'lazy';
+      media.decoding = 'async';
     }
     return media;
   };
@@ -1391,6 +1546,8 @@ if (footerServiceLists.length) {
           const image = document.createElement('img');
           image.src = service.image || '';
           image.alt = service.title || '';
+          image.loading = 'lazy';
+          image.decoding = 'async';
           const title = document.createElement('span');
           title.textContent = service.title || 'Untitled service';
           const action = document.createElement('b');
@@ -1424,7 +1581,7 @@ if (isPublicServiceDetail) {
       [['detail1', 1], ['detail2', 2], ['detail3', 3]].forEach(([key, index]) => { setText(`.service-showcase-detail:nth-of-type(${index}) h3`, service[`${key}_title`]); setText(`.service-showcase-detail:nth-of-type(${index}) p`, service[`${key}_description`]); });
       setText('.service-showcase-feature h3', service.feature_title);
       setText('.service-showcase-feature p', service.feature_text);
-      const setImage = (selectorOrElement, source, alt) => { const image = typeof selectorOrElement === 'string' ? document.querySelector(selectorOrElement) : selectorOrElement; if (image && source) { image.src = source; image.alt = alt || ''; } };
+      const setImage = (selectorOrElement, source, alt) => { const image = typeof selectorOrElement === 'string' ? document.querySelector(selectorOrElement) : selectorOrElement; if (image && source) { image.src = source; image.alt = alt || ''; image.loading = 'lazy'; image.decoding = 'async'; } };
       const setSectionVisibility = (selector, visible) => {
         const element = document.querySelector(selector);
         if (element) element.hidden = !visible;
@@ -1476,6 +1633,8 @@ if (isPublicServiceDetail) {
           const image = document.createElement('img');
           image.src = related.image || '';
           image.alt = related.title || '';
+          image.loading = 'lazy';
+          image.decoding = 'async';
           const view = document.createElement('span');
           view.className = 'service-related-view';
           view.textContent = 'VIEW SERVICE';
@@ -1530,7 +1689,7 @@ if (isPublicJournalArticle) {
       setText('.journal-author strong', post.author_name);
       setText('.journal-author span', post.author_role);
       const cover = document.querySelector('.journal-article-feature figure');
-      if (cover && post.cover_image_url) cover.innerHTML = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(post.cover_image_url) ? `<video src="${post.cover_image_url}" autoplay muted loop playsinline></video>` : `<img src="${post.cover_image_url}" alt="${post.title || ''}" />`;
+      if (cover && post.cover_image_url) cover.innerHTML = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(post.cover_image_url) ? `<video src="${post.cover_image_url}" autoplay muted loop playsinline></video>` : `<img src="${post.cover_image_url}" alt="${post.title || ''}" decoding="async" fetchpriority="high" />`;
       const authorImage = document.querySelector('.journal-author img'); if (authorImage && post.author_image_url) authorImage.src = post.author_image_url;
       const copy = document.querySelector('.journal-article-copy'); if (copy) copy.innerHTML = post.content_html || '';
       revealDbContent(document.querySelector('.journal-article-page main'));
@@ -1548,30 +1707,116 @@ const background = document.querySelector('.background-wrapper img, .background-
 const siteHeader = document.querySelector('.site-header');
 
 const initHeroRipple = () => {
-  if (!hero || !background || typeof window.jQuery === 'undefined' || !window.jQuery.fn.ripples) return;
+  const finePointer = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (!hero || !background || !finePointer.matches || reducedMotion.matches || !('IntersectionObserver' in window)) return;
 
-  const surface = window.jQuery('.background-wrapper');
-  const imageSource = background.currentSrc || background.src;
-  surface.css({
-    backgroundImage: `url("${imageSource}")`,
-    backgroundPosition: 'center',
-    backgroundRepeat: 'no-repeat',
-    backgroundSize: 'cover'
+  const loadScript = (src) => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
   });
-  background.style.display = '';
+  let surface = null;
+  let heroVisible = false;
+  let scrolling = false;
+  let pointerActive = false;
+  let ripplePlaying = false;
+  let initializing = false;
+  let scrollTimer = null;
+  let pointerTimer = null;
 
-  try {
-    surface.ripples({
-      crossOrigin: 'anonymous',
-      resolution: 512,
-      dropRadius: 20,
-      imageUrl: imageSource,
-      perturbance: 0.04,
-      interactive: true
-    });
-  } catch (error) {
-    console.warn('Hero ripple effect could not be initialized.', error);
-  }
+  const syncRipplePlayback = () => {
+    if (!surface) return;
+    const shouldPlay = !document.hidden && heroVisible && !scrolling && pointerActive;
+    if (shouldPlay === ripplePlaying) return;
+    ripplePlaying = shouldPlay;
+    surface.ripples(shouldPlay ? 'play' : 'pause');
+  };
+  const initializeWhenIdle = () => {
+    if (initializing || surface || !heroVisible) return;
+    initializing = true;
+    const initialize = async () => {
+      if (!heroVisible || document.hidden) {
+        initializing = false;
+        return;
+      }
+      try {
+        if (!window.jQuery) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js');
+        if (!window.jQuery?.fn?.ripples) await loadScript('https://cdn.jsdelivr.net/npm/jquery.ripples@0.6.3/dist/jquery.ripples.min.js');
+        if (!heroVisible || document.hidden || !window.jQuery?.fn?.ripples) return;
+
+        surface = window.jQuery('.background-wrapper');
+        const imageSource = background.currentSrc || background.src;
+        surface.css({
+          backgroundImage: `url("${imageSource}")`,
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+          backgroundSize: 'cover'
+        });
+        surface.ripples({
+          crossOrigin: 'anonymous',
+          resolution: 256,
+          dropRadius: 20,
+          imageUrl: imageSource,
+          perturbance: 0.04,
+          interactive: true
+        });
+        ripplePlaying = true;
+        syncRipplePlayback();
+      } catch (error) {
+        // Keep the static hero available when WebGL or a third-party script is unavailable.
+      } finally {
+        initializing = false;
+      }
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(initialize, { timeout: 1200 });
+    } else {
+      window.setTimeout(initialize, 350);
+    }
+  };
+
+  const heroObserver = new IntersectionObserver((entries) => {
+    heroVisible = entries.some((entry) => entry.isIntersecting);
+    if (heroVisible) initializeWhenIdle();
+    syncRipplePlayback();
+  });
+  heroObserver.observe(hero);
+
+  hero.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    pointerActive = true;
+    syncRipplePlayback();
+    window.clearTimeout(pointerTimer);
+    pointerTimer = window.setTimeout(() => {
+      pointerActive = false;
+      syncRipplePlayback();
+    }, 500);
+  }, { passive: true });
+  hero.addEventListener('pointerleave', () => {
+    pointerActive = false;
+    window.clearTimeout(pointerTimer);
+    syncRipplePlayback();
+  }, { passive: true });
+  window.addEventListener('scroll', () => {
+    scrolling = true;
+    pointerActive = false;
+    window.clearTimeout(pointerTimer);
+    syncRipplePlayback();
+    window.clearTimeout(scrollTimer);
+    scrollTimer = window.setTimeout(() => {
+      scrolling = false;
+      syncRipplePlayback();
+    }, 180);
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    syncRipplePlayback();
+    if (!document.hidden && heroVisible) initializeWhenIdle();
+  });
 };
 
 initHeroRipple();

@@ -1014,29 +1014,53 @@ if (page.label === 'Services') {
       <div class="cms-project-manager-inner">
         <div class="cms-project-manager-heading"><div><h2>${draftService ? 'Create service' : 'Edit service'}</h2><p>These fields map directly to the service detail page.</p><button class="cms-project-preview-toggle" type="button" data-service-preview-toggle>Preview</button></div><p>${service.status || 'Draft'}</p></div>
         <form class="cms-project-form" data-service-form>
-          <div class="cms-project-field"><label>Title</label><input data-service-field="title" required /></div>
-          <div class="cms-project-field"><label>Status</label><input data-service-field="status" /></div>
-          <div class="cms-project-field"><label>Slug</label><input data-service-field="slug" required /></div>
-          <div class="cms-project-field"><label>Description</label><textarea data-service-field="description"></textarea></div>
-          <div class="cms-project-field"><label>Scope</label><input data-service-field="scope" /></div>
-          <div class="cms-project-field"><label>Timeline</label><input data-service-field="timeline" /></div>
-          <div class="cms-project-field"><label>Main Image</label><input type="url" data-service-field="image" placeholder="Image, GIF, or video URL" /></div>
-          <div class="cms-service-section-label">Brand Application</div>
-          <div class="cms-project-field"><label>Section title</label><input data-service-field="applicationTitle" /></div>
-          <div class="cms-project-field"><label>Section intro</label><textarea data-service-field="applicationDescription"></textarea></div>
-          <div class="cms-project-field"><label>Application visuals</label><div class="cms-service-visual-list"><textarea data-service-field="applicationVisuals" placeholder="Existing image URLs, one per line; you can also upload files below"></textarea><p class="cms-project-hint">These feed the Brand Application visual strip.</p></div></div>
-          <div class="cms-project-field"><label>Detail 1</label><div><input data-service-field="detail1Title" placeholder="Title" /><textarea data-service-field="detail1Description" placeholder="Description"></textarea><input type="url" data-service-field="detail1Image" placeholder="Image, GIF, or video URL" /></div></div>
-          <div class="cms-project-field"><label>Detail 2</label><div><input data-service-field="detail2Title" placeholder="Title" /><textarea data-service-field="detail2Description" placeholder="Description"></textarea><input type="url" data-service-field="detail2Image" placeholder="Image, GIF, or video URL" /></div></div>
-          <div class="cms-project-field"><label>Detail 3</label><div><input data-service-field="detail3Title" placeholder="Title" /><textarea data-service-field="detail3Description" placeholder="Description"></textarea><input type="url" data-service-field="detail3Image" placeholder="Image, GIF, or video URL" /></div></div>
-          <div class="cms-project-field"><label>Feature block</label><div><input data-service-field="featureTitle" placeholder="Title" /><textarea data-service-field="featureText" placeholder="Description"></textarea><input type="url" data-service-field="featureImage" placeholder="Image, GIF, or video URL" /></div></div>
-          <div class="cms-project-field"><label>Website visual</label><input type="url" data-service-field="websiteImage" placeholder="Image, GIF, or video URL" /></div>
+          <section class="cms-service-section"><header><span>01</span><div><h3>Service details</h3><p>Name and organize this service.</p></div></header>
+            <div class="cms-project-field"><label>Title</label><input data-service-field="title" required /></div>
+            <div class="cms-project-field"><label>Status</label><input data-service-field="status" /></div>
+            <div class="cms-project-field"><label>Slug</label><input data-service-field="slug" required /></div>
+          </section>
+          <section class="cms-service-section"><header><span>02</span><div><h3>Overview &amp; hero</h3><p>The introduction and lead image shown at the top of the service page.</p></div></header>
+            <div class="cms-project-field"><label>Description</label><textarea data-service-field="description"></textarea></div>
+            <div class="cms-project-field"><label>Scope</label><input data-service-field="scope" /></div>
+            <div class="cms-project-field"><label>Timeline</label><input data-service-field="timeline" /></div>
+            <div class="cms-project-field"><label>Main image</label><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="image"><span>No image yet</span></div><input type="url" data-service-field="image" placeholder="Paste image URL" /><p class="cms-project-hint">Upload an image or paste a hosted image URL for the service hero.</p></div></div>
+          </section>
+          <section class="cms-service-section"><header><span>03</span><div><h3>Capabilities &amp; process</h3><p>Describe the service work and show its supporting visuals.</p></div></header>
+            <div class="cms-project-field"><label>Section title</label><input data-service-field="applicationTitle" /></div>
+            <div class="cms-project-field"><label>Section intro</label><textarea data-service-field="applicationDescription"></textarea></div>
+            <div class="cms-project-field"><label>Application visuals</label><div class="cms-service-visual-list"><div class="cms-service-visual-previews" data-service-visual-previews></div><textarea data-service-field="applicationVisuals" placeholder="One image URL per line"></textarea><p class="cms-project-hint">These images appear together in the service visual strip. Upload multiple images or paste their URLs.</p></div></div>
+            ${[1, 2, 3].map((index) => `<div class="cms-project-field"><label>Process detail ${index}</label><div class="cms-service-detail-fields"><input data-service-field="detail${index}Title" placeholder="Title" /><textarea data-service-field="detail${index}Description" placeholder="Description"></textarea><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="detail${index}Image"><span>No image yet</span></div><input type="url" data-service-field="detail${index}Image" placeholder="Paste image URL" /></div></div></div>`).join('')}
+          </section>
+          <section class="cms-service-section"><header><span>04</span><div><h3>Supporting media</h3><p>Feature and website images used further down the page.</p></div></header>
+            <div class="cms-project-field"><label>Feature block</label><div class="cms-service-detail-fields"><input data-service-field="featureTitle" placeholder="Title" /><textarea data-service-field="featureText" placeholder="Description"></textarea><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="featureImage"><span>No image yet</span></div><input type="url" data-service-field="featureImage" placeholder="Paste image URL" /></div></div></div>
+            <div class="cms-project-field"><label>Website visual</label><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="websiteImage"><span>No image yet</span></div><input type="url" data-service-field="websiteImage" placeholder="Paste image URL" /></div></div>
+          </section>
           <div class="cms-project-form-actions"><span class="cms-project-notice">${notice}</span><button type="button" class="cms-project-cancel" data-service-cancel>Cancel</button><button class="cms-project-save" type="submit">Save service</button></div>
         </form>
         <div class="cms-project-live-preview" data-service-live-preview><iframe data-service-preview-frame title="Exact service page preview" src="../services/branding/index.html?cms=1&serviceEditor=1"></iframe></div>
       </div>`;
     serviceManager.querySelectorAll('[data-service-field]').forEach((field) => {
       field.value = serviceValue(service, field.dataset.serviceField);
-      field.addEventListener('input', () => { service[field.dataset.serviceField] = field.dataset.serviceField === 'applicationVisuals' ? field.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) : field.value; updateServicePreview(); });
+      field.addEventListener('input', () => {
+        service[field.dataset.serviceField] = field.dataset.serviceField === 'applicationVisuals' ? field.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) : field.value;
+        if (field.dataset.serviceField === 'applicationVisuals') renderServiceVisualPreviews();
+        const preview = serviceManager.querySelector(`[data-service-media-preview="${field.dataset.serviceField}"]`);
+        if (preview) renderMediaPreview(preview, field.value, `${field.dataset.serviceField} preview`);
+        updateServicePreview();
+      });
+    });
+    const renderServiceVisualPreviews = () => {
+      const previews = serviceManager.querySelector('[data-service-visual-previews]');
+      if (!previews) return;
+      const sources = serviceValue(service, 'applicationVisuals').split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+      previews.replaceChildren();
+      if (!sources.length) { const empty = document.createElement('span'); empty.textContent = 'Your uploaded or linked visuals will appear here'; previews.appendChild(empty); return; }
+      sources.forEach((source, index) => { const item = document.createElement('div'); item.className = 'cms-project-image-preview'; item.setAttribute('aria-label', `Application visual ${index + 1}`); renderMediaPreview(item, source, `Application visual ${index + 1}`); previews.appendChild(item); });
+    };
+    renderServiceVisualPreviews();
+    serviceManager.querySelectorAll('[data-service-media-preview]').forEach((preview) => {
+      const field = serviceManager.querySelector(`[data-service-field="${preview.dataset.serviceMediaPreview}"]`);
+      renderMediaPreview(preview, field?.value, `${preview.dataset.serviceMediaPreview} preview`);
     });
     const serviceImageFields = new Set(['image', 'detail1Image', 'detail2Image', 'detail3Image', 'featureImage', 'websiteImage']);
     serviceManager.querySelectorAll('[data-service-field]').forEach((field) => {
