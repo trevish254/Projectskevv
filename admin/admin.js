@@ -524,9 +524,10 @@ if (page.label === 'Projects') {
   const isVideoSource = (source) => /\.(mp4|webm|ogg|mov)(?:[?#].*)?$/i.test(String(source || '').trim());
   const renderMediaPreview = (container, source, alt = 'Media preview') => {
     container.innerHTML = '';
-    if (!source) { container.innerHTML = '<span>No image yet</span>'; return; }
-    const media = document.createElement(isVideoSource(source) ? 'video' : 'img');
-    media.src = source;
+    const mediaSource = String(source || '').trim();
+    if (!mediaSource) { container.innerHTML = '<span>No image yet</span>'; return; }
+    const media = document.createElement(isVideoSource(mediaSource) ? 'video' : 'img');
+    media.src = mediaSource;
     media.alt = alt;
     if (media.tagName.toLowerCase() === 'video') { media.controls = true; media.muted = true; media.playsInline = true; }
     container.appendChild(media);
@@ -1141,8 +1142,23 @@ if (page.label === 'Services') {
         field.dispatchEvent(new Event('input', { bubbles: true }));
       }, true, '+ Add image', true);
     };
+    const serviceImageFields = new Set(['image', 'detail1Image', 'detail2Image', 'detail3Image', 'featureImage', 'websiteImage']);
     serviceManager.querySelectorAll('[data-service-field]').forEach((field) => {
       field.value = serviceValue(service, field.dataset.serviceField);
+      const fieldName = field.dataset.serviceField;
+      if (serviceImageFields.has(fieldName)) {
+        const mediaControl = field.closest('.cms-project-media-control');
+        const preview = mediaControl?.querySelector('.cms-project-image-preview');
+        if (preview) renderMediaPreview(preview, field.value, `${fieldName} preview`);
+        field.addEventListener('input', () => { if (preview) renderMediaPreview(preview, field.value, `${fieldName} preview`); });
+        if (mediaControl) {
+          const folder = `services/${service.slug || service.id || service.title}/${fieldName}`;
+          addCmsImageUploader(mediaControl, folder, (urls) => {
+            field.value = urls[0];
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+          }, false, 'Upload / replace image', true);
+        }
+      }
       field.addEventListener('input', () => {
         service[field.dataset.serviceField] = field.dataset.serviceField === 'applicationVisuals' ? field.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) : field.value;
         if (field.dataset.serviceField === 'applicationVisuals') renderServiceVisualPreviews();
@@ -1152,21 +1168,6 @@ if (page.label === 'Services') {
       });
     });
     renderServiceVisualPreviews();
-    serviceManager.querySelectorAll('[data-service-media-preview]').forEach((preview) => {
-      const field = serviceManager.querySelector(`[data-service-field="${preview.dataset.serviceMediaPreview}"]`);
-      renderMediaPreview(preview, field?.value, `${preview.dataset.serviceMediaPreview} preview`);
-    });
-    const serviceImageFields = new Set(['image', 'detail1Image', 'detail2Image', 'detail3Image', 'featureImage', 'websiteImage']);
-    serviceManager.querySelectorAll('[data-service-field]').forEach((field) => {
-      const fieldName = field.dataset.serviceField;
-      const folder = `services/${service.slug || service.id || service.title}/${fieldName}`;
-      if (serviceImageFields.has(fieldName)) {
-        addCmsImageUploader(field, folder, (urls) => {
-          field.value = urls[0];
-          field.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-      }
-    });
     const previewFrame = serviceManager.querySelector('[data-service-preview-frame]');
     previewFrame.addEventListener('load', updateServicePreview);
     const previewToggle = serviceManager.querySelector('[data-service-preview-toggle]');
