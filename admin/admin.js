@@ -109,12 +109,12 @@ const uploadCmsImage = async (file, folder) => {
   if (!response.ok) throw new Error(await readSupabaseError(response));
   return `${adminSupabaseUrl}/storage/v1/object/public/${cmsMediaBucket}/${encodedPath}`;
 };
-const addCmsImageUploader = (target, folder, onUploaded, multiple = false) => {
+const addCmsImageUploader = (target, folder, onUploaded, multiple = false, buttonText = '', append = false) => {
   const control = document.createElement('div');
   control.className = 'cms-image-upload-control';
   const label = document.createElement('label');
   label.className = 'cms-image-upload-button';
-  label.append(document.createTextNode(multiple ? 'Upload images' : 'Upload image'));
+  label.append(document.createTextNode(buttonText || (multiple ? 'Upload images' : 'Upload image')));
   const picker = document.createElement('input');
   picker.type = 'file';
   picker.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif';
@@ -125,7 +125,8 @@ const addCmsImageUploader = (target, folder, onUploaded, multiple = false) => {
   status.setAttribute('role', 'status');
   label.appendChild(picker);
   control.append(label, status);
-  target.insertAdjacentElement('afterend', control);
+  if (append) target.appendChild(control);
+  else target.insertAdjacentElement('afterend', control);
   picker.addEventListener('change', async () => {
     const files = [...picker.files];
     if (!files.length) return;
@@ -967,7 +968,13 @@ if (page.label === 'Services') {
 
   const currentService = () => draftService || services.find((service) => service.id === activeServiceId) || services[0];
   const saveServices = () => { try { localStorage.setItem(servicesStorageKey, JSON.stringify(services)); } catch { /* local preview storage may be unavailable */ } };
-  const serviceValue = (service, field) => field === 'applicationVisuals' ? (service.applicationVisuals || []).join('\n') : (service[field] ?? '');
+  const serviceVisuals = (service) => {
+    const value = service.applicationVisuals;
+    if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean);
+    if (typeof value === 'string') return value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    return [];
+  };
+  const serviceValue = (service, field) => field === 'applicationVisuals' ? serviceVisuals(service).join('\n') : (service[field] ?? '');
   const updateServicePreview = () => {
     const service = currentService();
     const frame = serviceManager.querySelector('[data-service-preview-frame]');
@@ -1028,17 +1035,63 @@ if (page.label === 'Services') {
           <section class="cms-service-section"><header><span>03</span><div><h3>Capabilities &amp; process</h3><p>Describe the service work and show its supporting visuals.</p></div></header>
             <div class="cms-project-field"><label>Section title</label><input data-service-field="applicationTitle" /></div>
             <div class="cms-project-field"><label>Section intro</label><textarea data-service-field="applicationDescription"></textarea></div>
-            <div class="cms-project-field"><label>Application visuals</label><div class="cms-service-visual-list"><div class="cms-service-visual-previews" data-service-visual-previews></div><textarea data-service-field="applicationVisuals" placeholder="One image URL per line"></textarea><p class="cms-project-hint">These images appear together in the service visual strip. Upload multiple images or paste their URLs.</p></div></div>
+            <div class="cms-project-field"><label>Application visuals</label><div class="cms-service-visual-list"><div class="cms-service-visual-previews" data-service-visual-previews></div><textarea data-service-field="applicationVisuals" aria-label="Application visual image sources" hidden></textarea><p class="cms-project-hint">Upload, replace, or remove each visual. Changes are saved with the service.</p></div></div>
             ${[1, 2, 3].map((index) => `<div class="cms-project-field"><label>Process detail ${index}</label><div class="cms-service-detail-fields"><input data-service-field="detail${index}Title" placeholder="Title" /><textarea data-service-field="detail${index}Description" placeholder="Description"></textarea><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="detail${index}Image"><span>No image yet</span></div><input type="url" data-service-field="detail${index}Image" placeholder="Paste image URL" /></div></div></div>`).join('')}
           </section>
           <section class="cms-service-section"><header><span>04</span><div><h3>Supporting media</h3><p>Feature and website images used further down the page.</p></div></header>
             <div class="cms-project-field"><label>Feature block</label><div class="cms-service-detail-fields"><input data-service-field="featureTitle" placeholder="Title" /><textarea data-service-field="featureText" placeholder="Description"></textarea><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="featureImage"><span>No image yet</span></div><input type="url" data-service-field="featureImage" placeholder="Paste image URL" /></div></div></div>
             <div class="cms-project-field"><label>Website visual</label><div class="cms-project-media-control"><div class="cms-project-image-preview" data-service-media-preview="websiteImage"><span>No image yet</span></div><input type="url" data-service-field="websiteImage" placeholder="Paste image URL" /></div></div>
           </section>
-          <div class="cms-project-form-actions"><span class="cms-project-notice">${notice}</span><button type="button" class="cms-project-cancel" data-service-cancel>Cancel</button><button class="cms-project-save" type="submit">Save service</button></div>
+          <div class="cms-project-form-actions"><span class="cms-project-notice">${notice}</span><button type="button" class="cms-project-cancel" data-service-cancel>Cancel</button><button class="cms-project-cancel" type="submit">Save service</button><button class="cms-project-save" type="button" data-service-publish>Publish service</button></div>
         </form>
         <div class="cms-project-live-preview" data-service-live-preview><iframe data-service-preview-frame title="Exact service page preview" src="../services/branding/index.html?cms=1&serviceEditor=1"></iframe></div>
       </div>`;
+    const renderServiceVisualPreviews = () => {
+      const previews = serviceManager.querySelector('[data-service-visual-previews]');
+      const field = serviceManager.querySelector('[data-service-field="applicationVisuals"]');
+      if (!previews || !field) return;
+      const sources = serviceVisuals(service);
+      previews.replaceChildren();
+      sources.forEach((source, index) => {
+        const card = document.createElement('div');
+        card.className = 'cms-service-visual-card';
+        const preview = document.createElement('div');
+        preview.className = 'cms-project-image-preview';
+        preview.dataset.serviceVisualIndex = String(index);
+        renderMediaPreview(preview, source, `Application visual ${index + 1}`);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'cms-service-visual-remove';
+        remove.setAttribute('aria-label', `Remove application visual ${index + 1}`);
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+          service.applicationVisuals = serviceVisuals(service).filter((_, visualIndex) => visualIndex !== index);
+          field.value = service.applicationVisuals.join('\n');
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        preview.appendChild(remove);
+        card.appendChild(preview);
+        const folder = `services/${service.slug || service.id || service.title}/application-visuals/${index + 1}`;
+        addCmsImageUploader(preview, folder, (urls) => {
+          service.applicationVisuals = serviceVisuals(service);
+          service.applicationVisuals[index] = urls[0];
+          field.value = service.applicationVisuals.join('\n');
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        }, false, 'Replace image');
+        previews.appendChild(card);
+      });
+      if (!sources.length) {
+        const empty = document.createElement('span');
+        empty.className = 'cms-service-visual-empty';
+        empty.textContent = 'No application visuals yet';
+        previews.appendChild(empty);
+      }
+      addCmsImageUploader(previews, `services/${service.slug || service.id || service.title}/application-visuals`, (urls) => {
+        service.applicationVisuals = [...serviceVisuals(service), ...urls];
+        field.value = service.applicationVisuals.join('\n');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }, true, '+ Add image', true);
+    };
     serviceManager.querySelectorAll('[data-service-field]').forEach((field) => {
       field.value = serviceValue(service, field.dataset.serviceField);
       field.addEventListener('input', () => {
@@ -1049,14 +1102,6 @@ if (page.label === 'Services') {
         updateServicePreview();
       });
     });
-    const renderServiceVisualPreviews = () => {
-      const previews = serviceManager.querySelector('[data-service-visual-previews]');
-      if (!previews) return;
-      const sources = serviceValue(service, 'applicationVisuals').split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
-      previews.replaceChildren();
-      if (!sources.length) { const empty = document.createElement('span'); empty.textContent = 'Your uploaded or linked visuals will appear here'; previews.appendChild(empty); return; }
-      sources.forEach((source, index) => { const item = document.createElement('div'); item.className = 'cms-project-image-preview'; item.setAttribute('aria-label', `Application visual ${index + 1}`); renderMediaPreview(item, source, `Application visual ${index + 1}`); previews.appendChild(item); });
-    };
     renderServiceVisualPreviews();
     serviceManager.querySelectorAll('[data-service-media-preview]').forEach((preview) => {
       const field = serviceManager.querySelector(`[data-service-field="${preview.dataset.serviceMediaPreview}"]`);
@@ -1071,18 +1116,18 @@ if (page.label === 'Services') {
           field.value = urls[0];
           field.dispatchEvent(new Event('input', { bubbles: true }));
         });
-      } else if (fieldName === 'applicationVisuals') {
-        addCmsImageUploader(field, folder, (urls) => {
-          service.applicationVisuals = [...(service.applicationVisuals || []), ...urls];
-          field.value = service.applicationVisuals.join('\n');
-          field.dispatchEvent(new Event('input', { bubbles: true }));
-        }, true);
       }
     });
     const previewFrame = serviceManager.querySelector('[data-service-preview-frame]');
     previewFrame.addEventListener('load', updateServicePreview);
     const previewToggle = serviceManager.querySelector('[data-service-preview-toggle]');
     previewToggle.addEventListener('click', () => { serviceManager.classList.toggle('is-previewing'); previewToggle.textContent = serviceManager.classList.contains('is-previewing') ? 'Edit fields' : 'Preview'; updateServicePreview(); });
+    serviceManager.querySelector('[data-service-publish]').addEventListener('click', () => {
+      service.status = 'Live';
+      const statusField = serviceManager.querySelector('[data-service-field="status"]');
+      if (statusField) statusField.value = 'Live';
+      serviceManager.querySelector('[data-service-form]').requestSubmit();
+    });
     serviceManager.querySelector('[data-service-cancel]').addEventListener('click', () => { draftService = null; activeServiceId = services[0]?.id || null; renderServiceOptions(); renderServiceForm(); });
     serviceManager.querySelector('[data-service-form]').addEventListener('submit', async (event) => {
       event.preventDefault();
